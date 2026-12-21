@@ -312,8 +312,19 @@ impl G {
     pub fn shake(&mut self, px: f64) { if self.effects_on() { self._shake = self._shake.max(px); } }
 
     /// Kurzer Text je nach Sprache (für neue Optionen der Rust-Version)
+    /// Русский, Türkçe und Schwiizerdütsch stehen in data.json unter `inline_texts` ("de|en" -> [ru, tr, ch]).
     pub fn tde(&self, de: &str, en: &str) -> String {
-        if ["Deutsch", "Schwiizerdütsch"].contains(&self.lang().as_str()) { de.into() } else { en.into() }
+        let lang = self.lang();
+        let idx = match lang.as_str() { "Deutsch" => return de.into(), "Русский" => 0, "Türkçe" => 1, "Schwiizerdütsch" => 2, _ => return en.into() };
+        match crate::data::d("inline_texts").get(format!("{de}|{en}")).and_then(|v| v.get(idx)).and_then(|v| v.as_str()) {
+            Some(t) => t.into(),
+            None => if idx == 2 { de.into() } else { en.into() },
+        }
+    }
+    /// Kurze Meldung in der Sprache des Spielers
+    pub fn overlay_tde(&mut self, de: &str, en: &str, color: (i32, i32, i32), secs: f64, pos: Option<(i32, i32)>) {
+        let t = self.tde(de, en);
+        self.push_overlay(&t, color, secs, pos);
     }
 
     fn _handle_window_events(&mut self, ev: &[Event]) {
@@ -410,7 +421,8 @@ impl G {
     pub fn claim_daily_reward(&mut self) -> bool {
         let (can, message) = self.can_claim_daily_reward();
         if !can {
-            self.push_overlay(&format!("Daily Reward: {}", message), (200, 100, 100), 2.0, None);
+            let t = format!("{}: {}", self.get_text("daily_rewards"), message);
+            self.push_overlay(&t, (200, 100, 100), 2.0, None);
             return false;
         }
         let (coins, rs) = self.calculate_daily_reward();
@@ -423,7 +435,8 @@ impl G {
         self.save_section("stats", None);
         let rarity = rs.gs("rarity", "Normal");
         let color = match rarity.as_str() { "Normal" => (100, 100, 100), "Rare" => (80, 150, 255), "Epic" => (180, 80, 255), _ => GOLD };
-        self.push_overlay(&format!("Daily Reward: +{} Coins! [{}]", coins, rarity), color, 3.0, None);
+        let t = format!("{}: +{} {} [{}]", self.get_text("daily_rewards"), coins, self.get_text("coins"), rarity);
+        self.push_overlay(&t, color, 3.0, None);
         true
     }
 
@@ -458,6 +471,8 @@ impl G {
         let gui_scale = if self.game_running || super::multiplayer::round_active() { 1.0 } else { self.settings.gf("gui_scale", 1.0).clamp(0.5, 2.0) };
         let lw = 400.max((win_w as f64 / gui_scale) as i32);
         let lh = 300.max((win_h as f64 / gui_scale) as i32);
+        let field = if self.game_running { self.fixed_field } else { None };
+        let (lw, lh) = field.unwrap_or((lw, lh));
         // Scharfe Darstellung: in echter Pixelauflösung zeichnen statt (wie pygame) klein
         // zeichnen und dann unscharf hochziehen. Abschaltbar über settings["sharp_rendering"].
         let (pw, ph) = self.display.physical_size();
@@ -475,6 +490,36 @@ impl G {
         self.scale_y = win_h as f64 / self.HEIGHT as f64;
         self.offset_x = 0.0;
         self.offset_y = 0.0;
+        if field.is_some() {
+            // festes Feld: gleichmäßig skaliert und zentriert (siehe `frame_field`)
+            let s = self.scale_x.min(self.scale_y);
+            self.offset_x = (win_w as f64 - self.WIDTH as f64 * s) / 2.0;
+            self.offset_y = (win_h as f64 - self.HEIGHT as f64 * s) / 2.0;
+            self.scale_x = s;
+            self.scale_y = s;
+        }
+    }
+
+    /// Festes Spielfeld (Tägliche Herausforderung) mittig ins Fenster setzen, Rand als ruhige Fläche mit Kante
+    fn frame_field(&self, field: &Surface) -> Surface {
+        if self.fixed_field.is_none() || !self.game_running { return field.clone(); }
+        let (fw, fh) = field.get_size();
+        let (pw, ph) = self.display.physical_size();
+        let s = (pw as f64 / fw as f64).min(ph as f64 / fh as f64).max(0.01);
+        let (ow, oh) = ((pw as f64 / s).round() as i32, (ph as f64 / s).round() as i32);
+        if ow - fw < 2 && oh - fh < 2 { return field.clone(); }
+        thread_local! { static FRAME: std::cell::RefCell<Option<Surface>> = const { std::cell::RefCell::new(None) }; }
+        let out = FRAME.with(|c| {
+            let mut c = c.borrow_mut();
+            match c.as_ref() { Some(s) if s.get_size() == (ow, oh) && (s.scale_k() - field.scale_k()).abs() < 1e-4 => s.clone(), _ => { let s = Surface::new_scaled(ow, oh, field.scale_k()); *c = Some(s.clone()); s } }
+        });
+        let dark = self.is_dark_mode();
+        out.fill(if dark { (13, 12, 21) } else { (204, 203, 224) });
+        let (x, y) = ((ow - fw) / 2, (oh - fh) / 2);
+        let edge = if dark { (58, 54, 86) } else { (150, 146, 184) };
+        out.fill_rect(edge, Rect::new(x - 3, y - 3, fw + 6, fh + 6));
+        out.blit(field, (x, y));
+        out
     }
 
     /// pygame.display.flip() (= _jnd_flip + _patched_flip)
@@ -520,6 +565,7 @@ impl G {
         let _pt = std::time::Instant::now();
         if let Some(t) = self.apply_transition(&frame_now) { target = Some(t); if super::art::perf_on() { println!("[PERF] trans {:.2} ms", _pt.elapsed().as_secs_f64() * 1000.0); } }
         let shown = target.unwrap_or_else(|| self.base_surface.clone());
+        let shown = self.frame_field(&shown);
         if self._fade_alpha > 0 {
             shown.fill_blend((0, 0, 0), self._fade_alpha.clamp(0, 255));
         }

@@ -113,10 +113,10 @@ impl G {
         let name = self.get_cosmetic_name(cosmetic);
         if active == Some(cosmetic) {
             if cat == "trail" { self.cosmetics_state.insert("equipped".into(), json!([])); } else { self.cosmetics_state.insert(format!("equipped_{}", cat), Value::Null); }
-            self.push_overlay(&format!("{} unequipped", name), (180, 180, 180), 1.5, None);
+            self.push_overlay(&format!("{} {}", name, self.tde("abgelegt", "unequipped")), (180, 180, 180), 1.5, None);
         } else {
             if cat == "trail" { self.cosmetics_state.insert("equipped".into(), json!([cosmetic])); } else { self.cosmetics_state.insert(format!("equipped_{}", cat), json!(cosmetic)); }
-            self.push_overlay(&format!("{} equipped", name), (0, 200, 0), 1.5, None);
+            self.push_overlay(&format!("{} {}", name, self.tde("angelegt", "equipped")), (0, 200, 0), 1.5, None);
         }
         self.save_section("cosmetics", None);
     }

@@ -193,6 +193,7 @@ impl G {
     /// Ende einer Runde (in Python zweimal identisch im Kollisionscode)
     fn end_round_standard(&mut self, score: i64, difficulty: &str, round_start: f64, rp: &RuntimePowers) {
         let round_duration = now_secs() - round_start;
+        if self.daily_challenge_active { self.end_round_daily(score, difficulty, round_duration); return; }
         let mut gained = self.compute_coins(score, difficulty, round_duration);
         if rp.equipped.iter().any(|e| e == "Recovery") && ["Schwer", "Hardcore", "Unmöglich", "Dynamisch"].contains(&difficulty) {
             let req = if difficulty == "Schwer" { 15.0 } else { 10.0 };
@@ -261,12 +262,18 @@ impl G {
         let st = self.session_times.gi(difficulty, 0).max(round_seconds);
         self.session_times.insert(difficulty.into(), json!(st));
         self.save_section("best_times", None);
+        // Eigene Regeln (Custom) zählen nur als gespielte Runde
+        let r = if difficulty == "Custom" { Default::default() } else { super::achievements::Round { score, seconds: round_seconds, ..self._ach_round } };
+        self.check_achievements(&r);
         self.stop_music();
         self.show_game_over(score, gained, old, new_record, round_seconds);
     }
 
     pub fn run_game(&mut self) {
         let mut clock = Clock::new();
+        // Tägliche Herausforderung: feste Strecke, festes Feld, keine Powers, keine Mods
+        let mut course = self.daily_round_start();
+        let daily = course.is_some();
         let mod_mode = if self.current_game_mode == "mod" { self._mod_mode.clone() } else { None };
         let (difficulty, mut speed, mut min_delay, mut max_delay): (String, f64, i64, i64) = if let Some(m) = &mod_mode {
             (format!("Mod: {}", m.name), m.speed, m.min_delay, m.max_delay)
@@ -285,7 +292,7 @@ impl G {
         let mut vy: f64 = 0.0;
         let mut trails: HashMap<String, Vec<Particle>> = all_trail_keys().into_iter().map(|k| (k, vec![])).collect();
         // Lua-Mods: Spielwerte, eigene Hindernisse, Ereignisse (Runden zählen getrennt)
-        let modded = self.mods.any_active() || mod_mode.is_some();
+        let modded = !daily && (self.mods.any_active() || mod_mode.is_some());
         self._round_modded = modded;
         let modm = if modded { self.mods.modifier() } else { super::mods::ModModifier::default() };
         let mod_obs = if modded { self.mods.obstacles() } else { vec![] };
@@ -303,12 +310,14 @@ impl G {
         let mut top_obstacles: Vec<Obstacle> = vec![];
         let mut powerups: Vec<Obstacle> = vec![];
         let mut obstacle_timer = 0i64;
-        let mut obstacle_delay = randint(min_delay, max_delay);
+        let mut obstacle_delay = match course.as_mut() { Some(c) => c.ground_delay(), None => randint(min_delay, max_delay) };
         let mut top_timer = 0i64;
-        let mut top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w0) as f64)) as i64;
+        let mut top_delay = match course.as_mut() { Some(c) => c.top_delay(), None => (randint(900, 1600) as f64 * (800.0 / 400.max(w0) as f64)) as i64 };
+        let trace_spawns = std::env::var("JND_TRACE_SPAWNS").is_ok();
         let mut score: i64 = 0;
         let mut lives: i64 = (mod_mode.as_ref().map(|m| m.lives).unwrap_or(3) + modm.lives).max(1);
         let mut oneups_collected = 0;
+        self._ach_round = Default::default();
         let mut hit_invuln: i64 = 0;
         let custom = self.current_game_mode == "custom";
         let wind_h = custom && (self.settings.gb("custom_wind_sides", false) || self.settings.gb("custom_wind_all", false));
@@ -323,7 +332,7 @@ impl G {
         } else { vec![] };
         let mut round_start = now_secs();
         let max_slots = self.get_max_slots();
-        let equipped: Vec<String> = self.powers_state.gstrs("equipped").into_iter().take(max_slots).collect();
+        let equipped: Vec<String> = if daily { vec![] } else { self.powers_state.gstrs("equipped").into_iter().take(max_slots).collect() };
         let mut rp = RuntimePowers::new(&equipped);
         let mut space_was_down = false;
         used_double_jump = false;
@@ -361,9 +370,11 @@ impl G {
         let mut wind_layer: Option<Surface> = None;
         // Aufzeichnung (Replay) und Geist des Rekordlaufs
         let mut rec = super::replay::Recording::new(w0, h0, self.get_player_color(), &difficulty);
-        let ghost = if self.settings.gb("ghost", true) && difficulty != "Custom" && !self.klassik_mode && !free_roam { self.load_best_recording(&difficulty) } else { None };
-        let friend_ghosts = if difficulty != "Custom" && !self.klassik_mode && !free_roam && mod_mode.is_none() { self.friend_ghosts_for(&difficulty) } else { vec![] };
+        let (daily_ghost, daily_rival) = if daily { let d = self.daily_date.clone(); self.daily_ghosts(&d) } else { (None, vec![]) };
+        let ghost = if daily { daily_ghost } else if self.settings.gb("ghost", true) && difficulty != "Custom" && !self.klassik_mode && !free_roam { self.load_best_recording(&difficulty) } else { None };
+        let friend_ghosts = if daily { daily_rival } else if difficulty != "Custom" && !self.klassik_mode && !free_roam && mod_mode.is_none() { self.friend_ghosts_for(&difficulty) } else { vec![] };
         let dark_round = self.is_dark_mode();
+        let daily_best = { let dc = self.stats.gobj("daily_challenge"); if dc.gs("date", "") == self.daily_date { dc.gi("best", 0) } else { 0 } };
         let perf = super::art::perf_on();
         loop {
             self.sync_window_size();
@@ -550,6 +561,15 @@ impl G {
                 if rp.freeze_remaining == 0.0 { obstacle_timer += dt; }
                 if obstacle_timer >= obstacle_delay {
                     obstacle_timer = 0;
+                    if let Some(c) = course.as_mut() {
+                        obstacle_delay = c.ground_delay();
+                        let g = c.next_ground();
+                        if trace_spawns { println!("[SPAWN] {} {:?} {}", tick_no, g, w); }
+                        match g {
+                            jnd_core::daily::Ground::OneUp => powerups.push(Obstacle::new(w, h - 100, 50, 50, "1up")),
+                            jnd_core::daily::Ground::Block => obstacles.push(Obstacle::new(w, h - 100, 50, 50, "normal")),
+                        }
+                    } else {
                     let mult = rp.speed_multiplier();
                     obstacle_delay = if mult > 0.0 { (randint(min_delay, max_delay) as f64 / mult) as i64 } else { 999_999 };
                     let mut chance = 0.015 * if rp.equipped.iter().any(|e| e == "Medic") { 1.15 } else { 1.0 };
@@ -572,6 +592,7 @@ impl G {
                         let t = self.pick_obstacle_type(&difficulty, if dynamic_mode { Some(speed) } else { None });
                         obstacles.extend(self.make_obstacle(w, &t));
                     }
+                    }
                 }
                 let top_active = !self.klassik_mode && !free_roam && (["Hardcore", "Unmöglich", "Albtraum", "Hölle"].contains(&difficulty.as_str())
                     || mod_mode.as_ref().map(|m| m.top).unwrap_or(false)
@@ -580,8 +601,15 @@ impl G {
                     if rp.freeze_remaining == 0.0 { top_timer += dt; }
                     if top_timer >= top_delay {
                         top_timer = 0;
-                        top_obstacles.push(self.make_top_obstacle());
-                        top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w) as f64)) as i64;
+                        if let Some(c) = course.as_mut() {
+                            let x = c.next_top_x();
+                            if trace_spawns { println!("[SPAWN] {} Top {}", tick_no, x); }
+                            top_obstacles.push(Obstacle::new(x, -55, 50, 50, "floating"));
+                            top_delay = c.top_delay();
+                        } else {
+                            top_obstacles.push(self.make_top_obstacle());
+                            top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w) as f64)) as i64;
+                        }
                     }
                 }
                 let current_speed = speed * rp.speed_multiplier();
@@ -694,13 +722,14 @@ impl G {
                     if player.colliderect(&powerups[i].r) {
                         lives += 1;
                         oneups_collected += 1;
+                        self._ach_round.oneups += 1;
                         let t = self.stats.gi("total_1ups", 0) + 1;
                         self.stats.insert("total_1ups".into(), json!(t));
                         if fx_on { let pr = powerups[i].r; fx.sparkle(pr.centerx() as f64, pr.centery() as f64, super::art::ONEUP, 18); }
                         powerups.remove(i);
                         self.play_sound(Snd::OneUp);
                         self.show_1up_text_overlay(Some(player));
-                        self.push_overlay("1-UP eingesammelt", super::art::darken(super::art::ONEUP, 0.1), 1.5, Some((player.centerx(), player.top() - 20)));
+                        self.overlay_tde("1-UP eingesammelt", "1-UP collected", super::art::darken(super::art::ONEUP, 0.1), 1.5, Some((player.centerx(), player.top() - 20)));
                         continue;
                     }
                     i += 1;
@@ -717,9 +746,11 @@ impl G {
                             let t = self.get_text("protected");
                             self.push_overlay(&t, PURPLE, 1.5, Some((player.centerx(), player.top() - 20)));
                         } else if rp.auto_dodge && random() < 0.05 {
-                            self.push_overlay("Auto Dodge!", (0, 200, 0), 1.5, Some((player.centerx(), player.top() - 20)));
+                            self.overlay_tde("Automatisch ausgewichen!", "Auto dodge!", (0, 200, 0), 1.5, Some((player.centerx(), player.top() - 20)));
                         } else {
                             lives -= 1;
+                            if self._ach_round.hits == 0 { self._ach_round.clean_score = score; }
+                            self._ach_round.hits += 1;
                             hit_invuln = 750;
                             self.play_sound_v(Snd::Hit, "hit_volume");
                             if rumble { self.display.rumble(if lives <= 0 { 1.0 } else { 0.6 }, if lives <= 0 { 380 } else { 180 }); }
@@ -741,11 +772,12 @@ impl G {
                         if lives <= 0 {
                             if rp.phoenix && rp.phoenix_cd == 0.0 {
                                 lives = 2;
+                                self._ach_round.phoenix = true;
                                 rp.phoenix_cd = 120000.0;
                                 rp.phoenix_invuln_remaining = 2000.0;
                                 rp.phoenix_slow_remaining = 6000.0;
                                 self.flash_timer = 1000.0;
-                                self.push_overlay("Phoenix Revival!", (150, 50, 200), 2.0, None);
+                                self.overlay_tde("Phönix-Wiederbelebung!", "Phoenix revival!", (150, 50, 200), 2.0, None);
                             } else {
                                 self._last_recording = Some(std::mem::replace(&mut rec, super::replay::Recording::new(0, 0, (0, 0, 0), "")));
                                 self.end_round_standard(score, &difficulty, round_start, &rp);
@@ -845,7 +877,7 @@ impl G {
                     let gy = (h - 50) as f64 - ((g.h - 50) as f64 - gy);
                     let gr = Rect::new(gx.round() as i32, gy.round() as i32, 50, 50);
                     super::art::draw_ghost(&bs, gr, g.color);
-                    let lbl = self.badge_font.render(&self.tde("Rekord", "Best"), true, (190, 190, 215));
+                    let lbl = self.badge_font.render(&if daily { self.get_text("daily_challenge_today") } else { self.tde("Rekord", "Best") }, true, (190, 190, 215));
                     bs.blit(&lbl, (gr.centerx() - lbl.get_width() / 2, gr.top() - lbl.get_height() - 2));
                 }
             }
@@ -878,10 +910,10 @@ impl G {
             let lh = 22;
             let (tx, ty) = (12, 10);
             let elapsed = (now_secs() - round_start) as i64;
-            let hs = if modded { self.modded_scores.gi(&difficulty, 0) } else { self.saved_scores.gi(&difficulty, 0) };
+            let hs = if daily { daily_best } else if modded { self.modded_scores.gi(&difficulty, 0) } else { self.saved_scores.gi(&difficulty, 0) };
             let coins = self.stats.gi("coins", 0);
             let lines = [format!("{}: {}", self.get_text("score"), score), format!("{}: {}", self.get_text("lives"), lives),
-                         format!("{}: {}", self.get_text("highscore"), hs), format!("{}: {}", self.get_text("coins"), coins)];
+                         format!("{}: {}", self.get_text(if daily { "daily_challenge_best" } else { "highscore" }), hs), format!("{}: {}", self.get_text("coins"), coins)];
             for (k, l) in lines.iter().enumerate() {
                 // Punkte hüpfen kurz, wenn sie steigen
                 let lift = if k == 0 && score_bump_ms > 0.0 { (2.0 * (score_bump_ms / 160.0)).round() as i32 } else { 0 };
@@ -954,16 +986,17 @@ impl G {
             if binds.len() >= 2 { self.hud_text(&format!("E: {}", binds[1]), w - 220, pys); }
             super::art::pmark("hud");
             self.draw_overlays_ingame();
-            self.draw_ingame_achievement_banner(&bs);
             super::art::pmark("overlays");
             if super::art::legacy() { for t in self.equipped_trails() { if let Some(l) = trails.get(&t) { draw_trail_particles(&bs, &t, l); } } }
             super::art::pmark("trails");
-            if self.flash_timer > 0.0 {
+            // "Blitzen reduzieren": kein weißes Aufblitzen, roter Rand ohne Pulsieren
+            let calm = self.settings.gb("reduce_flash", false);
+            if self.flash_timer > 0.0 && !calm {
                 bs.fill_blend((255, 255, 255), 255.min((self.flash_timer / 10.0) as i32));
             }
             if lives == 1 {
                 let pulse = 0.3 + 0.55 * (almost_dead_pulse * std::f64::consts::PI / heartbeat_interval).sin().abs();
-                self.draw_almost_dead_vignette(pulse);
+                self.draw_almost_dead_vignette(if calm { 0.4 } else { pulse });
             }
             super::art::pmark("flash+vignette");
             // Letztes Bild fürs Pausenmenü: Puffer tauschen statt jedes Bild kopieren (3 ms bei 1440p)

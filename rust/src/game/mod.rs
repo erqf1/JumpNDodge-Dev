@@ -4,6 +4,8 @@
 pub mod core;
 pub mod cosmetic_shop;
 pub mod cosmetics_inv;
+pub mod daily_challenge;
+pub mod daily_net;
 pub mod gameplay;
 pub mod gameplay2p;
 pub mod gameover;
@@ -11,6 +13,7 @@ pub mod devconsole;
 pub mod mainloop;
 pub mod icon;
 pub mod loadout;
+pub mod achievements;
 pub mod art;
 pub mod ui_c;
 pub mod settings_ui;

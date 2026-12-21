@@ -52,7 +52,7 @@ const DEV_COMMANDS: &[(&str, &str)] = &[
     ("mods", "Mods-Menü öffnen"),
     ("help", "Diese Liste anzeigen"),
     ("tutorial", "Tutorial öffnen"),
-    ("achievements", "Achievements-Screen öffnen (im Spiel normal nicht erreichbar)"),
+    ("achievements", "Achievements-Screen öffnen"),
     ("language_select", "Sprachauswahl öffnen"),
     ("game", "Direkt eine Standard-Runde starten"),
     ("game2p", "Direkt eine 2-Spieler-Runde starten"),
@@ -231,6 +231,38 @@ impl G {
                 self._dev_goto("game_running", Some("{'current_game_mode': 'custom'}")); self.current_game_mode = "custom".into();
             }
             "game2p" => { self._dev_goto("game_running", Some("{'current_game_mode': '2player'}")); self.current_game_mode = "2player".into(); }
+            // Tägliche Herausforderung direkt starten (5.14); `run daily_date 2026-12-24` legt einen anderen Tag fest
+            "daily" => { self._dev_goto("in_daily_rewards", None); self.start_daily_challenge(); }
+            "daily_date" => {
+                let dt = args.first().copied().unwrap_or("").trim().to_string();
+                self.daily_date_override = Some(dt.clone()).filter(|d| !d.is_empty());
+                let (d, seed) = jnd_core::daily::spec_for(&dt);
+                println!("[DEV] Tag {} -> {} (Startwert {:x})", dt, d, seed);
+            }
+            // Nur im Debug-Build, für die automatischen Tests: Profil anlegen, Online-Namen und Statistik setzen
+            "test_profile" if cfg!(debug_assertions) => {
+                let n = args.first().copied().unwrap_or("Test").to_string();
+                if !self.get_all_profiles().contains_key(&n) { self.create_profile(&n); }
+                self._enter_profile(&n);
+            }
+            "test_username" if cfg!(debug_assertions) => { self.current_profile_username = args.first().map(|s| s.to_string()); }
+            "test_stat" if cfg!(debug_assertions) => {
+                if let (Some(k), Some(Ok(v))) = (args.first(), args.get(1).map(|v| serde_json::from_str::<serde_json::Value>(v))) {
+                    self.stats.insert(k.to_string(), v);
+                    self.save_section("stats", None);
+                }
+            }
+            "test_mode" if cfg!(debug_assertions) => {
+                let m = args.first().copied().unwrap_or("standard");
+                self.current_game_mode = m.into();
+                self.klassik_mode = m == "klassik";
+                self.settings.insert("game_mode".into(), json!(m));
+                let mut per = self.settings.gobj("difficulty_per_mode");
+                per.insert(m.into(), json!(DIFFICULTIES[self.difficulty_index]));
+                self.settings.insert("difficulty_per_mode".into(), serde_json::Value::Object(per));
+                self.save_section("settings", None);
+            }
+            "test_ach" if cfg!(debug_assertions) => { self.check_achievements(&Default::default()); }
             "add_coins" => {
                 let n = parse_int(args, 0, 100);
                 let c = self.stats.gi("coins", 0) + n;
@@ -415,6 +447,9 @@ impl G {
                 println!("[DEV] Aktive Screen-Flags: {}", py_list(&active));
                 println!("[DEV] mode='{}'  language='{}'  difficulty='{}'  coins={}", self.current_game_mode,
                     self.languages[self.language_index], DIFFICULTIES[self.difficulty_index], self.stats.gi("coins", 0));
+                // eine Zeile zum Vergleichen (tests/daily_e2e.sh), z.B.: run state vorher
+                println!("[AUSWAHL] {} {} klassik={} {} herausforderung={} runde={}", args.first().unwrap_or(&"-"), self.current_game_mode, self.klassik_mode,
+                    DIFFICULTIES[self.difficulty_index], self.daily_challenge_active, self.game_running);
             }
             "debug_mode" => {
                 let on = args.first().map(|a| a.to_lowercase() != "off").unwrap_or(true);

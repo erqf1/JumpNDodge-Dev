@@ -405,6 +405,7 @@ impl G {
     // ---------------- Profile ----------------
     pub fn _enter_profile(&mut self, name: &str) {
         self.load_profile(name);
+        self.check_achievements(&Default::default());
         self.check_local_verified_key_file();
         self._flush_pending_online_deletions();
         self.set_all_menu_flags(false);
@@ -502,8 +503,8 @@ impl G {
                 let pstats = pdata.gobj("stats");
                 let ns = self.menu_font.render(name, true, self.get_text_color());
                 bs.blit(&ns, (r.centerx() - ns.get_width() / 2, r.y + 16));
-                bs.blit(&sf.render(&format!("Coins: {}", pstats.gi("coins", 0)), true, if !dark { (180, 180, 100) } else { (220, 210, 100) }), (r.x + 14, r.y + 56));
-                bs.blit(&sf.render(&format!("Runden: {}", pstats.gi("rounds", 0)), true, self.get_text_color()), (r.x + 14, r.y + 80));
+                bs.blit(&sf.render(&format!("{}: {}", self.get_text("coins"), pstats.gi("coins", 0)), true, if !dark { (180, 180, 100) } else { (220, 210, 100) }), (r.x + 14, r.y + 56));
+                bs.blit(&sf.render(&format!("{}: {}", self.get_text("ach_cat_rounds"), pstats.gi("total_rounds", pstats.gi("rounds", 0))), true, self.get_text_color()), (r.x + 14, r.y + 80));
                 let pc = player_color(&pdata.gobj("settings").gs("player_color", "blue")).unwrap_or(BLUE);
                 self.draw_avatar(&bs, Rect::new(r.right() - 46, r.y + 40, 32, 32), Some(pc), false, None);
                 let dr = Rect::new(r.right() - 28, r.y + 6, 22, 22);
@@ -550,15 +551,14 @@ impl G {
     }
 
     pub fn more_menu_buttons(&mut self) -> Vec<(String, (i32, i32, i32), &'static str)> {
-        if self._check_admin_keyfile() {
-            vec![(self.get_text("admin"), (200, 100, 100), "admin"), (self.get_text("classic_mode"), (120, 170, 120), "classic"),
-                 (self.get_text("help"), (160, 120, 220), "help"), (self.get_text("redeem_code_btn"), (80, 170, 220), "redeem"),
-                 ("Replays".to_string(), (120, 160, 240), "replays"), ("Mods".to_string(), (140, 120, 200), "mods"), (self.get_text("back"), (150, 150, 150), "back")]
-        } else {
-            // Hilfe violett statt orange (nicht neben dem grünen Klassik-Knopf)
-            vec![(self.get_text("classic_mode"), (120, 170, 120), "classic"), (self.get_text("help"), (160, 120, 220), "help"),
-                 (self.get_text("redeem_code_btn"), (80, 170, 220), "redeem"), ("Replays".to_string(), (120, 160, 240), "replays"), ("Mods".to_string(), (140, 120, 200), "mods"), (self.get_text("back"), (150, 150, 150), "back")]
-        }
+        let mut v = vec![];
+        if self._check_admin_keyfile() { v.push((self.get_text("admin"), (200, 100, 100), "admin")); }
+        // Hilfe violett statt orange (nicht neben dem grünen Klassik-Knopf)
+        v.extend([(self.get_text("achievements"), super::daily_challenge::daily_color(self.is_dark_mode()), "achievements"),
+            (self.get_text("classic_mode"), (120, 170, 120), "classic"), (self.get_text("help"), (160, 120, 220), "help"),
+            (self.get_text("redeem_code_btn"), (80, 170, 220), "redeem"), ("Replays".to_string(), (120, 160, 240), "replays"),
+            ("Mods".to_string(), (140, 120, 200), "mods"), (self.get_text("back"), (150, 150, 150), "back")]);
+        v
     }
 
     pub fn draw_more_menu(&mut self) {
@@ -591,7 +591,7 @@ impl G {
         self.draw_screen_title(&bs, &self.get_text("profile_hub_title"), 20);
         self.draw_coin_display(&bs);
         if self._server_reachable == Some(false) {
-            let o = self.small_font.render(&self.get_text("offline_hint"), true, (210, 150, 70));
+            let o = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
             bs.blit(&o, (w / 2 - o.get_width() / 2, 60));
         }
         let size = 50;

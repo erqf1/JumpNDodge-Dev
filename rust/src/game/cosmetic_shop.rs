@@ -37,7 +37,7 @@ impl G {
         self.draw_panel(&bs, cb, 16, (200, 180, 60), 2);
         draw::circle(&bs, GOLD, (cb.x + 18, cb.centery()), 8, 0);
         draw::circle(&bs, (180, 140, 0), (cb.x + 18, cb.centery()), 8, 2);
-        let ct = sf.render_fit(&format!("{} Coins", self.stats.gi("coins", 0)), cb.w - 42, self.get_text_color());
+        let ct = sf.render_fit(&format!("{} {}", self.stats.gi("coins", 0), self.get_text("coins")), cb.w - 42, self.get_text_color());
         bs.blit(&ct, (cb.x + 34, cb.centery() - ct.get_height() / 2));
         let (tabs, tw, _) = self.get_cosmetic_tab_layout(true);
         let tlf = if tw < 150 { self.tab_font.clone() } else { sf.clone() };
@@ -200,7 +200,7 @@ impl G {
             draw::rect(&bs, prc.badge, bbg, 0, 10);
             bs.blit(&bsf, (bbg.x + 7, bbg.y + 2));
             bs.blit(&sf.render(&capitalize(&pm.gs("type", "")), true, (180, 180, 200)), (tx + bbg.w + 10, pv_y + 37));
-            bs.blit(&sf.render(&format!("{} Coins", pprice), true, GOLD), (tx, pv_y + 60));
+            bs.blit(&sf.render(&format!("{} {}", pprice, self.get_text("coins")), true, GOLD), (tx, pv_y + 60));
             let ss = sf.render(&if powned { self.tde("Besessen", "Owned") } else { self.tde("Nicht besessen", "Not owned") }, true, if powned { (80, 200, 120) } else { (200, 120, 100) });
             bs.blit(&ss, (pv_x + pv_w - ss.get_width() - 14, pv_y + pv_h - 22));
         }

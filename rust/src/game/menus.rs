@@ -326,6 +326,7 @@ impl G {
             font: Some(self.small_font.clone()), hovered: hov, base_color: Some((255, 200, 0)), hover_color: Some((255, 215, 0)),
             text_color: Some((0, 0, 0)), border_color: Some((180, 120, 0)), hover_border_color: Some((200, 150, 0)), radius: Some(8), ..Default::default()
         });
+        self.draw_achievement_popups(&self.base_surface.clone());
         self.flip();
     }
 
@@ -382,11 +383,11 @@ impl G {
         draw::rect(&bs, if c_f { (255, 255, 255) } else { c_brd }, cr, 3, 12);
         let cl = mf.render("Custom", true, c_tc);
         bs.blit(&cl, (cr.centerx() - cl.get_width() / 2, cr.top() + 8));
-        let cs = sf.render("Slider & Modifier", true, c_tc);
+        let cs = sf.render_fit(&self.tde("Regler & Modifier", "Sliders & modifiers"), cr.w - 14, c_tc);
         bs.blit(&cs, (cr.centerx() - cs.get_width() / 2, cr.bottom() - 22));
 
         let ply = cr.bottom() + 20;
-        bs.blit(&sf.render("PRESETS", true, if dark { (140, 140, 160) } else { (120, 120, 140) }), (sbx, ply));
+        bs.blit(&sf.render(&self.tde("VORLAGEN", "PRESETS"), true, if dark { (140, 140, 160) } else { (120, 120, 140) }), (sbx, ply));
         let pby = ply + 22;
         let std_r = Rect::new(sbx, pby, sbw, 42);
         let kl_r = Rect::new(sbx, std_r.bottom() + 8, sbw, 42);
@@ -490,7 +491,7 @@ impl G {
                 bs.blit(&tsf, (tr.centerx() - tsf.get_width() / 2, tr.centery() - tsf.get_height() / 2));
             }
             let hint_y = toggle_y + trows * (th + row_gap) + 4;
-            bs.blit(&sf.render("Keine Coins im Custom-Modus. Freie Bewegung: WASD.", true, if dark { (150, 150, 150) } else { (110, 110, 110) }), (card_x, hint_y));
+            bs.blit(&sf.render(&self.tde("Keine Coins im Custom-Modus. Freie Bewegung: WASD.", "No coins in custom mode. Free movement: WASD."), true, if dark { (150, 150, 150) } else { (110, 110, 110) }), (card_x, hint_y));
             if let Some((k, anchor)) = hovered_mod {
                 if d("_modifier_hover_translations")["Deutsch"].gv(k).is_some() {
                     let content = self.get_modifier_hover(k);
@@ -526,7 +527,7 @@ impl G {
                 draw::rect(&bs, col, Rect::new(card_x, cy, 7, card_h), 0, 4);
                 let sel_tc = if !bright { (210, 210, 210) } else { super::ui_c::readable(col, dark) };
                 let nc = if sel { sel_tc } else { self.get_text_color() };
-                let ns = mf.render(&self.get_difficulty_name(diff), true, nc);
+                let ns = mf.render_fit(&self.get_difficulty_name(diff), 150, nc);
                 bs.blit(&ns, (card_x + 18, cy + card_h / 2 - ns.get_height() / 2));
                 let badge = if sel {
                     sf.render(&self.get_text("selected_badge"), true, if dark { sel_tc } else { (0, 110, 190) })

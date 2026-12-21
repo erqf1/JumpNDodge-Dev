@@ -159,7 +159,7 @@ impl G {
             draw::rect(&bs, if aff && hv { (0, 200, 120) } else { (150, 150, 150) }, *r, if hv { 3 } else { 2 }, 12);
             let l = sf.render(label, true, if aff { (255, 255, 255) } else { (140, 140, 140) });
             bs.blit(&l, (r.centerx() - l.get_width() / 2, r.y + 8));
-            let c = sf.render(&format!("{} Coins", cost), true, if aff { (255, 220, 100) } else { (200, 90, 90) });
+            let c = sf.render(&format!("{} {}", cost, self.get_text("coins")), true, if aff { (255, 220, 100) } else { (200, 90, 90) });
             bs.blit(&c, (r.centerx() - c.get_width() / 2, r.y + 32));
         }
         if let Some(items) = self.results_overlay.clone() { self.draw_results_overlay(&items); }
@@ -266,7 +266,7 @@ impl G {
 
     pub fn do_roll_x10(&mut self) {
         if self.spin_animating { return; }
-        if self.stats.gi("coins", 0) < SHOP_COST_X10 { self.push_overlay("Zu wenig Coins!", (200, 0, 0), 1.5, None); return; }
+        if self.stats.gi("coins", 0) < SHOP_COST_X10 { self.push_overlay("insufficient_coins", (200, 0, 0), 1.5, None); return; }
         let c = self.stats.gi("coins", 0) - SHOP_COST_X10;
         self.stats.insert("coins".into(), json!(c));
         self.save_section("stats", None);
@@ -281,7 +281,7 @@ impl G {
             self.set_powers_vec("owned", owned);
             if p == "Extra Slot" {
                 items.push((p, rarity, false, 0));
-                self.push_overlay("Extra Slot freigeschaltet! (passiv)", GOLD, 1.5, None);
+                self.push_overlay("extra_slot_unlocked", GOLD, 1.5, None);
                 continue;
             }
             let mut eq = self.powers_vec("equipped");
@@ -294,7 +294,7 @@ impl G {
         self.save_section("stats", None);
         self.save_section("powers", None);
         self.results_overlay = Some(items);
-        let t = if coin_back > 0 { format!("Roll x10: +{} Coins zurück", coin_back) } else { "Roll x10 abgeschlossen".into() };
+        let t = if coin_back > 0 { format!("Roll x10: +{} {}", coin_back, self.tde("Coins zurück", "coins back")) } else { self.tde("Roll x10 abgeschlossen", "Roll x10 finished") };
         self.push_overlay(&t, (80, 160, 80), 1.5, None);
     }
 

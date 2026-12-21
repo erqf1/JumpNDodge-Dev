@@ -146,7 +146,7 @@ impl G {
         self.mixer.music_set_volume(normal_vol * 0.3);
         let (bw, bh, bg) = (280, 44, 10);
         let pw = bw + 60;
-        let ph = 80 + 3 * (bh + bg);
+        let ph = 90 + 3 * (bh + bg);
         loop {
             self.sync_window_size();
             let bs = self.base_surface.clone();

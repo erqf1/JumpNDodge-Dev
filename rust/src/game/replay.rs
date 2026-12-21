@@ -148,6 +148,8 @@ impl G {
             reload_at = std::time::Instant::now();
             items.clear();
             if let Some(r) = self.load_last_recording() { items.push((self.tde("Letzte Runde", "Last round"), r)); }
+            let today = self.daily_today();
+            if let Some(r) = self.load_daily_recording(&today) { items.push((format!("{} · {}", self.get_text("daily_challenge"), self.get_difficulty_name(&r.difficulty)), r)); }
             for d in crate::game::save::DIFFICULTIES.iter() {
                 if let Some(r) = self.load_best_recording(d) { items.push((format!("{} · {}", self.tde("Rekord", "Best"), self.get_difficulty_name(d)), r)); }
             }
@@ -194,11 +196,11 @@ impl G {
                 let hov = row.collidepoint(mp) || self.nav_is_focused("replays", i, items.len() + 1);
                 draw::rect(&bs, if hov { self.get_button_hover_color() } else { self.get_button_color() }, row, 0, 10);
                 draw::rect(&bs, (120, 160, 240), row, if hov { 2 } else { 1 }, 10);
-                bs.blit(&sf.render(label, true, tc), (row.x + 14, row.y + 10));
                 let secs = r.seconds() as i64;
                 let info = format!("{} {} · {}:{:02}", r.score, self.get_text("score"), secs / 60, secs % 60);
                 let is = sf.render(&info, true, (150, 160, 190));
                 bs.blit(&is, (row.right() - 110 - is.get_width(), row.y + 10));
+                bs.blit(&sf.render_fit(label, row.w - 110 - is.get_width() - 28, tc), (row.x + 14, row.y + 10));
                 let sb = Rect::new(row.right() - 98, row.y + 6, 88, 30);
                 let sh = sb.collidepoint(mp);
                 self.draw_ui_button(&bs, sb, &self.tde("Teilen", "Share"), BtnOpts { font: Some(self.badge_font.clone()), hovered: sh, ..Default::default() });

@@ -114,6 +114,9 @@ jobs:
       - name: Ende-zu-Ende-Test
         working-directory: rust
         run: xvfb-run -a -s "-screen 0 1280x800x24" tests/mp_e2e.sh "$RUNNER_TEMP/e2e"
+      - name: Tägliche Herausforderung (Auswahl, gleiche Strecke, Rangliste)
+        working-directory: rust
+        run: xvfb-run -a -s "-screen 0 2000x1300x24" tests/daily_e2e.sh "$RUNNER_TEMP/e2e/daily"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

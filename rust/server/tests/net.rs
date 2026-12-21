@@ -430,6 +430,64 @@ fn oeffentliche_server_liste() {
     assert_eq!(l.len(), 1, "nur der echte Server steht in der Liste: {l:?}");
 }
 
+/// Glaubwürdiger Lauf der Herausforderung: `score` steigt gleichmäßig über `ticks` Schritte
+fn daily_run(date: &str, score: i64, ticks: u32) -> Vec<u8> {
+    let diff = jnd_core::daily::spec_for(date).0;
+    let mut b = b"JNR1".to_vec();
+    b.extend_from_slice(&800i16.to_le_bytes()); b.extend_from_slice(&600i16.to_le_bytes());
+    b.extend_from_slice(&[10, 20, 30]);
+    b.push(diff.len() as u8); b.extend_from_slice(diff.as_bytes());
+    b.extend_from_slice(&score.to_le_bytes());
+    b.extend_from_slice(&ticks.to_le_bytes());
+    for i in 1..=ticks as i64 {
+        b.extend_from_slice(&[50, 0, 0xF4, 1, 1]);
+        b.extend_from_slice(&((score * i / ticks as i64) as i32).to_le_bytes());
+        b.extend_from_slice(&[3, 1, 0, 100, 0, 0xF4, 1, 50, 0, 50, 0]);
+    }
+    b
+}
+
+#[test]
+fn tages_rangliste() {
+    let srv = start_server_ws("", 4, 0.0, free_tcp_port());
+    let base = srv.ws.clone().expect("ws").replace("ws://", "http://");
+    let get = |p: &str| ureq::get(&format!("{base}{p}")).call();
+    let json = |r: ureq::Response| -> serde_json::Value { serde_json::from_str(&r.into_string().unwrap()).unwrap() };
+    let post = |p: &str, b: &[u8]| ureq::post(&format!("{base}{p}")).send_bytes(b);
+    let status = |r: Result<ureq::Response, ureq::Error>| match r { Ok(r) => r.status(), Err(ureq::Error::Status(c, _)) => c, Err(e) => panic!("{e}") };
+    let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let run = |u: &str, k: &str, s: i64, g: u8| post(&format!("/daily/run?date={day}&user={u}&key={k}&ghost={g}"), &daily_run(&day, s, 3600));
+    let (ka, kb) = ("aaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbb");
+
+    let t = json(get(&format!("/daily/top?date={day}")).unwrap());
+    assert_eq!((t["total"].as_i64(), t["rank"].as_i64()), (Some(0), Some(0)), "leer ist kein Fehler");
+    assert_eq!(json(run("Anna", ka, 12, 1).unwrap())["rank"], 1);
+    let r = json(run("Ben", kb, 20, 0).unwrap());
+    assert_eq!((r["rank"].as_i64(), r["total"].as_i64()), (Some(1), Some(2)));
+    // schlechterer Lauf ändert nichts, fremder Schlüssel wird abgelehnt
+    assert_eq!(json(run("anna", ka, 11, 1).unwrap())["best"], 12);
+    assert_eq!(status(run("anna", kb, 21, 1)), 403);
+    let t = json(get(&format!("/daily/top?date={day}&user=ANNA")).unwrap());
+    assert_eq!((t["rank"].as_i64(), t["list"][0]["name"].as_str(), t["list"][1]["score"].as_i64(), t["list"][1]["secs"].as_i64()), (Some(2), Some("Ben"), Some(12), Some(60)));
+    // Lauf nur, wenn der Spieler ihn teilt
+    assert_eq!((t["list"][0]["ghost"].as_bool(), t["list"][1]["ghost"].as_bool()), (Some(false), Some(true)));
+    assert_eq!(status(get(&format!("/daily/ghost?date={day}&user=ben"))), 404);
+    let mut got = vec![];
+    get(&format!("/daily/ghost?date={day}&user=anna")).unwrap().into_reader().read_to_end(&mut got).unwrap();
+    assert_eq!(got, daily_run(&day, 12, 3600));
+    // Unmögliches und Kaputtes
+    let bad = |b: &[u8]| status(post(&format!("/daily/run?date={day}&user=Cheat&key={ka}"), b));
+    assert_eq!(bad(&daily_run(&day, 5000, 3600)), 400, "mehr Punkte als Hindernisse");
+    assert_eq!(bad(&daily_run(&day, 12, 60)), 400, "12 Punkte in einer Sekunde");
+    assert_eq!(bad(&daily_run(&day, 12, 3600)[..5000]), 400, "abgeschnitten");
+    let mut wide = daily_run(&day, 12, 3600); wide[4..6].copy_from_slice(&1920i16.to_le_bytes());
+    assert_eq!(bad(&wide), 400, "anderes Spielfeld");
+    assert_eq!(bad(&fake_replay("Hölle", 0)), 400, "andere Schwierigkeit");
+    assert_eq!(status(post(&format!("/daily/run?date=2020-01-01&user=Cheat&key={ka}"), &daily_run("2020-01-01", 12, 3600))), 400, "alter Tag");
+    assert_eq!(status(get("/daily/top?date=../../x")), 400);
+    assert_eq!(json(get(&format!("/daily/top?date={day}")).unwrap())["total"], 2);
+}
+
 fn rand_suffix() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0) }
 
 /// Minimales Replay (JNR1) mit Punktzahl

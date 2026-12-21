@@ -40,10 +40,8 @@ impl G {
         draw::rect(bs, lc, Rect::new(lx, ly + 18, 36, 28), 0, 5);
         draw::arc(bs, lc, Rect::new(lx + 6, ly, 24, 26), 0.0, std::f64::consts::PI, 4);
         draw::circle(bs, (80, 80, 100), (cx, ly + 31), 5, 0);
-        let d1 = self.menu_font.render(&self.get_text("achievements_disabled_notice"), true, self.get_text_color());
-        let d2 = self.small_font.render(&self.get_text("future_version_notice"), true, (140, 140, 160));
+        let d1 = self.menu_font.render_fit(&self.get_text("achievements_disabled_notice"), self.WIDTH - 160, self.get_text_color());
         bs.blit(&d1, (cx - d1.get_width() / 2, cy - 10));
-        bs.blit(&d2, (cx - d2.get_width() / 2, cy + 26));
     }
 
     fn draw_score_table(&self, bs: &Surface, y: &mut i32, scores: &serde_json::Map<String, Value>, session: &serde_json::Map<String, Value>,
@@ -143,7 +141,9 @@ impl G {
             let (ss, ssc, bt, st) = (self.saved_scores.clone(), self.session_scores.clone(), self.best_times.clone(), self.session_times.clone());
             self.draw_score_table(&bs, &mut y, &ss, &ssc, &bt, &st, true, (60, 80, 140), ft, fb);
         } else if self.current_stat_tab == 1 {
-            self.draw_padlock_notice(&bs, w / 2, cp.centery(), cp.centery() - 72);
+            let area = Rect::new(cp.x + 14, cp.y + 10, cp.w - 28, cp.h - 20);
+            let total = self.draw_achievement_list(&bs, area, self.stat_scroll);
+            self.stat_scroll = self.stat_scroll.min((total - area.h).max(0));
         } else if self.current_stat_tab == 2 {
             let s = &self.stats;
             let items = vec![
@@ -158,7 +158,7 @@ impl G {
             self.draw_stat_rows(&bs, &mut y, &items, ft, fb);
         } else if modded_active {
             let dark = self.is_dark_mode();
-            let labels = ["Highscores", "Achievements", "Stats"];
+            let labels = [self.get_text("stat_highscores"), self.get_text("stat_achievements"), self.get_text("stat_total")];
             let (sw, sg) = (140, 6);
             let sx0 = (w - (3 * sw + 2 * sg)) / 2;
             for (si, sl) in labels.iter().enumerate() {
@@ -171,7 +171,11 @@ impl G {
             let ov = Rect::new(55, y, w - 110, 34);
             draw::rect(&bs, if dark { (40, 30, 10) } else { (255, 248, 220) }, ov, 0, 8);
             draw::rect(&bs, (200, 140, 0), ov, 2, 8);
-            let os = sf.render("Mods geladen: 0   Aktiv: 0   Fehler: 0", true, (220, 160, 0));
+            let os = {
+                let l = &self.mods.list;
+                let n = [l.len(), l.iter().filter(|m| m.enabled && m.error.is_none()).count(), l.iter().filter(|m| m.error.is_some()).count()];
+                sf.render(&format!("Mods: {}   ·   {}: {}   ·   {}: {}", n[0], self.tde("Aktiv", "Active"), n[1], self.tde("Fehler", "Errors"), n[2]), true, super::ui_c::readable((220, 160, 0), dark))
+            };
             bs.blit(&os, (ov.centerx() - os.get_width() / 2, ov.centery() - os.get_height() / 2));
             y += 42;
             if self.modded_sub_tab == 0 {
@@ -189,9 +193,6 @@ impl G {
                 ];
                 self.draw_stat_rows(&bs, &mut y, &items, ft, fb);
             }
-            y += 10;
-            let nm = sf.render("Keine Mods geladen.", true, (160, 160, 160));
-            bs.blit(&nm, (w / 2 - nm.get_width() / 2, y + 10));
         }
         let br = Rect::new(w / 2 - 150, h - 56, 300, 44);
         let bh = br.collidepoint(self.get_mouse_pos_logical());

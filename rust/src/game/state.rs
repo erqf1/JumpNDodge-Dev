@@ -227,6 +227,15 @@ pub struct G {
     pub in_settings_sound_menu: bool,
     pub in_help: bool,
     pub in_daily_rewards: bool,
+    /// Tägliche Herausforderung läuft (5.14): Tag, alte Auswahl (Schwierigkeit, Modus, Klassik), letztes Ergebnis
+    pub daily_challenge_active: bool,
+    pub daily_date: String,
+    pub daily_prev: Option<(usize, String, bool)>,
+    pub daily_result: Option<super::daily_challenge::DailyResult>,
+    /// Dev/Test: diesen Tag statt des echten nehmen (`run daily_date 2026-12-24`)
+    pub daily_date_override: Option<String>,
+    /// Runde auf einem festen Spielfeld (Breite, Höhe) statt in Fenstergröße; wird im Fenster vergrößert
+    pub fixed_field: Option<(i32, i32)>,
     pub in_cosmetic_shop: bool,
     pub in_cosmetic_inventory: bool,
     pub help_scroll: i32,
@@ -321,10 +330,10 @@ pub struct G {
     pub _chat_loading: bool,
     pub _redeem_code_pending: Option<(String, i64)>,
     pub _rename_pending_local_name: Option<String>,
-    pub achievement_popup_queue: Vec<crate::game::screens_b::AchPopup>,
+    pub achievement_popup_queue: Vec<crate::game::achievements::AchPopup>,
     pub _ach_scroll: i32,
-    pub _ach_row_rects: Vec<(Rect, String)>,
-    pub _ach_detail_code: Option<String>,
+    /// Treffer / 1-UPs / Phoenix der laufenden Runde (für die Erfolge)
+    pub _ach_round: crate::game::achievements::Round,
     pub _ctrl_active_tab: usize,
     pub HELP_TEXTS: std::collections::HashMap<String, String>,
     pub current_stat_tab: usize,

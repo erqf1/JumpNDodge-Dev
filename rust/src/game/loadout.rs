@@ -195,9 +195,9 @@ impl G {
             let mut y0 = panel.y + 85;
             for ln in &lines { bs.blit(&sf.render(ln, true, self.get_text_color()), (panel.x + 20, y0)); y0 += 24; }
             y0 += 10;
-            if let Some(cd) = pd.gv("cd") { bs.blit(&sf.render(&format!("Cooldown: {}s", py_str(cd)), true, self.get_text_color()), (panel.x + 20, y0)); y0 += 24; }
+            if let Some(cd) = pd.gv("cd") { bs.blit(&sf.render(&format!("{}: {}s", self.tde("Abklingzeit", "Cooldown"), py_str(cd)), true, self.get_text_color()), (panel.x + 20, y0)); y0 += 24; }
             if let Some(du) = pd.gv("duration") {
-                let t = match du { Value::Array(a) if a.len() >= 2 => format!("Duration: {}-{}s", py_str(&a[0]), py_str(&a[1])), other => format!("Duration: {}s", py_str(other)) };
+                let t = match du { Value::Array(a) if a.len() >= 2 => format!("{}: {}-{}s", self.tde("Dauer", "Duration"), py_str(&a[0]), py_str(&a[1])), other => format!("{}: {}s", self.tde("Dauer", "Duration"), py_str(other)) };
                 bs.blit(&sf.render(&t, true, self.get_text_color()), (panel.x + 20, y0));
                 y0 += 24;
             }
@@ -213,22 +213,22 @@ impl G {
     }
 
     fn equip_from_loadout(&mut self, name: &str) {
-        if name == "Extra Slot" { self.push_overlay("Extra Slot ist passiv und kann nicht ausgerüstet werden", (180, 80, 80), 1.5, None); return; }
+        if name == "Extra Slot" { self.overlay_tde("Extra Slot ist passiv und kann nicht ausgerüstet werden", "Extra Slot is passive and can't be equipped", (180, 80, 80), 1.5, None); return; }
         let mut eq = self.powers_state.gstrs("equipped");
         if eq.iter().any(|e| e == name) {
-            self.push_overlay(&format!("{} bereits ausgerüstet", name), (120, 120, 120), 1.5, None);
+            self.push_overlay(&format!("{} {}", name, self.tde("bereits ausgerüstet", "already equipped")), (120, 120, 120), 1.5, None);
         } else if eq.len() < self.get_max_slots() {
             eq.push(name.into());
-            let t = format!("Equipped: {}", self.get_power_name(name));
+            let t = format!("{}: {}", self.tde("Ausgerüstet", "Equipped"), self.get_power_name(name));
             self.push_overlay(&t, (80, 160, 80), 1.5, None);
         } else if !eq.is_empty() {
             let dropped = eq.remove(0);
             eq.push(name.into());
-            let t = format!("Auto-Swap: {} → {}", self.get_power_name(&dropped), self.get_power_name(name));
+            let t = format!("{}: {} → {}", self.tde("Getauscht", "Swapped"), self.get_power_name(&dropped), self.get_power_name(name));
             self.push_overlay(&t, (180, 140, 20), 1.5, None);
         } else {
             eq.push(name.into());
-            let t = format!("Equipped: {}", self.get_power_name(name));
+            let t = format!("{}: {}", self.tde("Ausgerüstet", "Equipped"), self.get_power_name(name));
             self.push_overlay(&t, (80, 160, 80), 1.5, None);
         }
         self.powers_state.insert("equipped".into(), json!(eq));
@@ -278,7 +278,7 @@ impl G {
                             if r.collidepoint(p) {
                                 self.play_sound(Snd::Click);
                                 if self.loadout_tab == 1 { self.loadout_overlay = Some(name); break; }
-                                if name == "Extra Slot" { self.push_overlay("Extra Slot ist passiv und kann nicht ausgerüstet werden", (180, 80, 80), 1.5, None); continue; }
+                                if name == "Extra Slot" { self.overlay_tde("Extra Slot ist passiv und kann nicht ausgerüstet werden", "Extra Slot is passive and can't be equipped", (180, 80, 80), 1.5, None); continue; }
                                 self.equip_from_loadout(&name);
                                 break;
                             }
@@ -425,10 +425,10 @@ impl G {
             owned.push(pn.into());
             self.powers_state.insert("owned".into(), json!(owned));
             self.save_section("powers", None);
-            let t = format!("Power '{}' hinzugefügt!", self.get_power_name(pn));
+            let t = format!("{}: {}", self.tde("Neue Power", "New power"), self.get_power_name(pn));
             self.push_overlay(&t, GOLD, 1.5, None);
         } else {
-            let t = format!("Power '{}' bereits besessen", self.get_power_name(pn));
+            let t = format!("{}: {}", self.tde("Schon im Besitz", "Already owned"), self.get_power_name(pn));
             self.push_overlay(&t, (200, 200, 0), 1.5, None);
         }
     }
