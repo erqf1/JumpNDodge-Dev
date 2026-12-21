@@ -271,6 +271,8 @@ impl G {
         self.maybe_auto_update_check();
         let mut clock = Clock::new();
         loop {
+            // Herausforderung vorbei, egal auf welchem Weg (Spielende, Pause → Menü, Dev-Befehl): alte Auswahl zurück
+            if self.daily_challenge_active && !self.game_running { self.end_daily_challenge(); }
             self.sync_window_size();
             if self.in_profile_name_input {
                 let confirm_rect = self.draw_profile_name_input();
@@ -595,15 +597,8 @@ impl G {
                 self.draw_loading_screen();
                 { let fps = self.target_fps(); clock.tick(fps); }
             } else if self.in_daily_rewards {
-                let (can_claim, _) = self.can_claim_daily_reward();
-                let claim = Rect::new(self.WIDTH / 2 - 100, G::daily_challenge_card_rect(self.WIDTH).bottom() + 18 + 50, 200, 50);
-                let daily = self.daily_challenge_btn_rect(self.WIDTH);
-                let back = Rect::new(self.WIDTH - 180, self.HEIGHT - 60, 150, 40);
-                let mut rects = vec![];
-                let mut acts = vec![];
-                if can_claim { rects.push(claim); acts.push("claim"); }
-                rects.push(daily); acts.push("daily");
-                rects.push(back); acts.push("back");
+                let btns = self.daily_rewards_buttons();
+                let rects: Vec<Rect> = btns.iter().map(|b| b.0).collect();
                 for ev in self.event_get() {
                     let mut a: Option<&str> = None;
                     match ev {
@@ -614,20 +609,19 @@ impl G {
                                 let cur = self.nav_get_focus("daily_rewards", rects.len());
                                 self.nav_set_focus("daily_rewards", nav_move(&rects, cur, dd));
                             } else if self.is_nav_confirm(key) {
-                                if let Some(i) = self.nav_get_focus("daily_rewards", rects.len()).filter(|i| *i < acts.len()) { a = Some(acts[i]); }
+                                if let Some(i) = self.nav_get_focus("daily_rewards", rects.len()) { a = btns.get(i).map(|b| b.1); }
                             }
                         }
                         Event::MouseButtonDown { .. } => {
                             let mp = self.get_mouse_pos_logical();
-                            if can_claim && claim.collidepoint(mp) { a = Some("claim"); }
-                            else if daily.collidepoint(mp) { a = Some("daily"); }
-                            else if back.collidepoint(mp) { a = Some("back"); }
+                            a = btns.iter().find(|b| b.0.collidepoint(mp)).map(|b| b.1);
                         }
                         _ => {}
                     }
                     match a {
                         Some("claim") => { self.play_sound(Snd::Click); self.claim_daily_reward_from_menu(); }
                         Some("daily") => { self.start_daily_challenge(); }
+                        Some("board") => { self.play_sound(Snd::MenuClick); self.run_daily_board(); }
                         Some("back") => { self.play_sound(Snd::ClickBack); self.back_to_main_from_daily_rewards(); }
                         _ => {}
                     }

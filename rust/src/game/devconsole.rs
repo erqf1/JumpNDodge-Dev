@@ -235,8 +235,8 @@ impl G {
             "daily" => { self._dev_goto("in_daily_rewards", None); self.start_daily_challenge(); }
             "daily_date" => {
                 let dt = args.first().copied().unwrap_or("").trim().to_string();
-                self.daily_date = dt.clone();
-                let (d, seed) = super::daily_challenge::spec_for(&dt);
+                self.daily_date_override = Some(dt.clone()).filter(|d| !d.is_empty());
+                let (d, seed) = jnd_core::daily::spec_for(&dt);
                 println!("[DEV] Tag {} -> {} (Startwert {:x})", dt, d, seed);
             }
             "add_coins" => {

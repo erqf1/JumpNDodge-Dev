@@ -104,7 +104,9 @@ impl G {
             let tw = sl.get_width() + 20 + tl.get_width();
             bs.blit(&sl, (cx - tw / 2, h / 2 - 100));
             bs.blit(&tl, (cx - tw / 2 + sl.get_width() + 20, h / 2 - 100));
-            if new_record {
+            if let Some(dr) = self.daily_result.clone() {
+                self.draw_daily_result(&bs, cx, h / 2, &dr, coins_gained);
+            } else if new_record {
                 let col = ui_glow_pulse((255, 215, 0), 4.0, 0.75, None);
                 let l1 = self.menu_font.render(&format!("Neuer Highscore:  {}", new_hs), true, col);
                 let l2 = self.small_font.render(&format!("Alter Highscore:  {}", old_highscore), true, (170, 170, 170));
@@ -114,17 +116,11 @@ impl G {
                 let l = self.menu_font.render(&format!("Highscore:  {}", new_hs), true, (180, 180, 210));
                 bs.blit(&l, (cx - l.get_width() / 2, h / 2 - 44));
             }
-            let gs = self.small_font.render(&format!("+{} Coins", coins_gained), true, GOLD);
-            bs.blit(&gs, (cx - gs.get_width() / 2, h / 2 + 20));
-            if let Some(dr) = self.daily_result.clone() {
-                // Tägliche Herausforderung: Tagesbestwert und Bonus
-                let mut t = format!("{}: {}", self.get_text("daily_challenge_best"), dr.best);
-                if dr.new_best { t.push_str("  ★"); }
-                if dr.bonus > 0 { t.push_str(&format!("   ·   {} +{}", self.get_text("daily_challenge_bonus"), dr.bonus)); }
-                let ds = self.small_font.render(&t, true, (175, 150, 255));
-                bs.blit(&ds, (cx - ds.get_width() / 2, h / 2 + 40));
+            if self.daily_result.is_none() {
+                let gs = self.small_font.render(&format!("+{} Coins", coins_gained), true, GOLD);
+                bs.blit(&gs, (cx - gs.get_width() / 2, h / 2 + 20));
             }
-            let btn_y = h / 2 + if self.daily_result.is_some() { 70 } else { 60 };
+            let btn_y = h / 2 + 60;
             let retry_rect = Rect::new(cx - 215, btn_y, 195, 46);
             let menu_rect = Rect::new(cx + 20, btn_y, 195, 46);
             let rects = [retry_rect, menu_rect];

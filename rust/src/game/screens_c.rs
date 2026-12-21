@@ -139,6 +139,21 @@ impl G {
         self.flip();
     }
 
+    /// Knöpfe auf dem Belohnungs-Bildschirm in Navigations-Reihenfolge (Zeichnen und Klicks nutzen dieselben)
+    pub fn daily_rewards_buttons(&mut self) -> Vec<(Rect, &'static str)> {
+        let (w, h) = (self.WIDTH, self.HEIGHT);
+        let l = super::daily_challenge::card_layout(w);
+        let mut v = vec![(l.play, "daily"), (l.board, "board")];
+        if self.can_claim_daily_reward().0 {
+            let cw = l.play.w.max(190).min(w - 140);
+            let x = if l.card.w >= 460 { l.play.x } else { l.card.x + 16 };
+            let y = l.card.bottom() + if l.card.w >= 460 { 22 } else { 56 };
+            v.insert(0, (Rect::new(x, y, cw, 48), "claim"));
+        }
+        v.push((Rect::new(w - 180, h - 60, 150, 40), "back"));
+        v
+    }
+
     pub fn draw_daily_rewards_menu(&mut self) {
         let mp = self.get_mouse_pos_logical();
         self.fill_bg(true);
@@ -150,63 +165,48 @@ impl G {
         self.draw_panel(&bs, mp_, 16, (60, 80, 140), 3);
         let mf = self.menu_font.clone();
         let sf = self.small_font.clone();
+        let dark = self.is_dark_mode();
+        let mc = super::daily_challenge::muted_color(dark);
         let (can, msg) = self.can_claim_daily_reward();
-        let n = if can { 3 } else { 2 };
+        let btns = self.daily_rewards_buttons();
+        let hot: Vec<bool> = btns.iter().enumerate().map(|(i, (r, _))| r.collidepoint(mp) || self.nav_is_focused("daily_rewards", i, btns.len())).collect();
+        let is_hot = |a: &str| btns.iter().position(|b| b.1 == a).map(|i| hot[i]).unwrap_or(false);
         // Tägliche Herausforderung (5.14) als Karte oben im Panel
-        let dcr = Self::daily_challenge_card_rect(w);
-        let dbtn = self.daily_challenge_btn_rect(w);
-        let dhv = dbtn.collidepoint(mp) || self.nav_is_focused("daily_rewards", if can { 1 } else { 0 }, n);
-        self.draw_daily_challenge_card(&bs, dcr, dhv);
-        let mut y = dcr.bottom() + 18;
+        let l = super::daily_challenge::card_layout(w);
+        self.draw_daily_challenge_card(&bs, l, is_hot("daily"), is_hot("board"));
+        // Darunter die tägliche Belohnung: links der Stand, rechts der Knopf
+        let x = l.card.x + 16;
+        let tw = if can { l.text_w } else { w - 2 * x };
+        let mut y = l.card.bottom() + 20;
+        let (head, hc) = if can { (self.get_text("daily_reward_available"), if dark { (110, 205, 140) } else { (0, 120, 50) }) }
+            else if msg.contains("Internet") { (self.get_text("daily_reward_no_internet"), if dark { (225, 120, 120) } else { (170, 50, 50) }) }
+            else { (self.get_text("daily_reward_claimed"), mc) };
+        bs.blit(&mf.render_fit(&format!("{}: {}", self.get_text("daily_reward"), head), tw, hc), (x, y));
+        y += 34;
         if can {
-            bs.blit(&mf.render(&self.get_text("daily_reward_available"), true, (0, 150, 0)), (70, y));
-            y += 50;
-            let cr = Rect::new(w / 2 - 100, y, 200, 50);
-            let hv = cr.collidepoint(mp) || self.nav_is_focused("daily_rewards", 0, n);
-            self.draw_ui_button(&bs, cr, &self.get_text("claim_reward"), BtnOpts { font: Some(mf.clone()), hovered: hv, base_color: Some((0, 180, 0)), hover_color: Some((0, 210, 40)),
+            let cr = btns[0].0;
+            self.draw_ui_button(&bs, cr, &self.get_text("claim_reward"), BtnOpts { font: Some(sf.clone()), hovered: is_hot("claim"), base_color: Some((0, 130, 60)), hover_color: Some((30, 165, 85)),
                 text_color: Some((255, 255, 255)), border_color: Some((0, 120, 0)), hover_border_color: Some((150, 255, 170)), hover_border_width: Some(3), ..Default::default() });
-            y += 80;
-        } else if msg.contains("Internet") {
-            bs.blit(&mf.render(&self.get_text("daily_reward_no_internet"), true, (200, 100, 100)), (70, y));
-            y += 50;
-        } else {
-            bs.blit(&mf.render(&self.get_text("daily_reward_claimed"), true, (150, 150, 150)), (70, y));
-            y += 50;
-            bs.blit(&sf.render(&self.get_text("next_reset_in"), true, self.get_text_color()), (70, y));
+            y = y.max(cr.bottom() + 14);
+        } else if !msg.contains("Internet") {
+            let t = format!("{} {}", self.get_text("next_reset_in"), self.get_time_until_reset());
+            bs.blit(&sf.render_fit(&t, tw, self.get_text_color()), (x, y));
             y += 30;
-            let tu = self.get_time_until_reset();
-            bs.blit(&mf.render(&tu, true, (255, 100, 100)), (70, y));
-            y += 60;
         }
         let last = self.stats.gobj("last_daily_reward_stats");
-        if !last.is_empty() {
-            bs.blit(&mf.render(&format!("{}:", self.get_text("last_reward")), true, self.get_text_color()), (70, y));
-            y += 40;
-            bs.blit(&sf.render(&format!("{} {}", last.gi("total", 0), self.get_text("coins")), true, (255, 215, 0)), (90, y));
-            y += 25;
+        if !last.is_empty() && y + 24 < mp_.bottom() {
+            bs.blit(&sf.render(&format!("{}:", self.get_text("last_reward")), true, mc), (x, y));
+            y += 24;
             let rarity = last.gs("rarity", "Normal");
-            let rc = match rarity.as_str() { "Rare" => (80, 150, 255), "Epic" => (180, 80, 255), _ => (130, 130, 140) };
-            bs.blit(&sf.render(&format!("{}: {}", self.get_text("rarity_label"), self.get_text(&format!("rarity_{}", rarity.to_lowercase()))), true, rc), (90, y));
-            y += 25;
+            let rc = match rarity.as_str() { "Rare" => if dark { (110, 165, 255) } else { (30, 90, 200) }, "Epic" => super::daily_challenge::daily_color(dark), _ => self.get_text_color() };
+            let mut t = format!("{} {}   ·   {}: {}", last.gi("total", 0), self.get_text("coins"), self.get_text("rarity_label"), self.get_text(&format!("rarity_{}", rarity.to_lowercase())));
             let extra = last.gi("extra", 0);
-            if extra > 0 {
-                let ec = if rarity == "Epic" { (180, 80, 255) } else { (80, 150, 255) };
-                bs.blit(&sf.render(&format!("+{} {} Extra", extra, self.get_text("coins")), true, ec), (90, y));
-            }
+            if extra > 0 { t.push_str(&format!("   ·   +{} Extra", extra)); }
+            if y + 20 < mp_.bottom() { bs.blit(&sf.render_fit(&t, w - 2 * x, rc), (x, y)); }
         }
-        let br = Rect::new(w - 180, h - 60, 150, 40);
-        let bi = n - 1;
-        let hv = br.collidepoint(mp) || self.nav_is_focused("daily_rewards", bi, n);
-        self.draw_ui_button(&bs, br, &self.get_text("back"), BtnOpts { font: Some(sf.clone()), hovered: hv, radius: Some(10), ..Default::default() });
+        let br = btns[btns.len() - 1].0;
+        self.draw_ui_button(&bs, br, &self.get_text("back"), BtnOpts { font: Some(sf.clone()), hovered: is_hot("back"), radius: Some(10), ..Default::default() });
         self.flip();
-    }
-
-    /// Lage der Herausforderungs-Karte und ihres Knopfs (Zeichnen und Klicks nutzen dieselben Werte)
-    pub fn daily_challenge_card_rect(w: i32) -> Rect { Rect::new(70, 136, w - 140, 128) }
-    pub fn daily_challenge_btn_rect(&self, w: i32) -> Rect {
-        let r = Self::daily_challenge_card_rect(w);
-        let bw = 240.min(r.w / 2 - 20).max(170);
-        Rect::new(r.right() - bw - 16, r.y + (r.h - 48) / 2, bw, 48)
     }
 
     pub fn _load_help_texts(&mut self) {

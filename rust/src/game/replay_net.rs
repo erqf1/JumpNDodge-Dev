@@ -38,7 +38,7 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(6)).timeout(Duration::from_secs(20)).build()
 }
 
-fn http_get(url: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn http_get(url: &str) -> Result<Vec<u8>, String> {
     let r = agent().get(url).call().map_err(|e| match e { ureq::Error::Status(404, _) => "nicht gefunden".to_string(), e => e.to_string() })?;
     let mut b = vec![];
     std::io::Read::read_to_end(&mut r.into_reader().take_limit(), &mut b).map_err(|e| e.to_string())?;
@@ -47,7 +47,7 @@ fn http_get(url: &str) -> Result<Vec<u8>, String> {
 trait TakeLimit: std::io::Read + Sized { fn take_limit(self) -> std::io::Take<Self> { self.take(8 * 1024 * 1024) } }
 impl<R: std::io::Read> TakeLimit for R {}
 
-fn http_post(url: &str, body: &[u8]) -> Result<String, String> {
+pub(crate) fn http_post(url: &str, body: &[u8]) -> Result<String, String> {
     match agent().post(url).set("Content-Type", "application/octet-stream").send_bytes(body) {
         Ok(r) => r.into_string().map_err(|e| e.to_string()),
         Err(ureq::Error::Status(c, r)) => Err(format!("{} {}", c, r.into_string().unwrap_or_default())),
@@ -64,7 +64,7 @@ impl G {
     }
 
     /// Geheimer Schlüssel dieses Spiels (der Name auf dem Server gehört dem ersten Schlüssel)
-    fn replay_key(&mut self) -> String {
+    pub(crate) fn replay_key(&mut self) -> String {
         let k = self.settings.gs("replay_key", "");
         if k.len() >= 16 { return k; }
         let k: String = (0..32).map(|_| format!("{:x}", rand::random::<u8>() % 16)).collect();

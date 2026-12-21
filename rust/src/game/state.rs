@@ -232,6 +232,10 @@ pub struct G {
     pub daily_date: String,
     pub daily_prev: Option<(usize, String, bool)>,
     pub daily_result: Option<super::daily_challenge::DailyResult>,
+    /// Dev/Test: diesen Tag statt des echten nehmen (`run daily_date 2026-12-24`)
+    pub daily_date_override: Option<String>,
+    /// Runde auf einem festen Spielfeld (Breite, Höhe) statt in Fenstergröße; wird im Fenster vergrößert
+    pub fixed_field: Option<(i32, i32)>,
     pub in_cosmetic_shop: bool,
     pub in_cosmetic_inventory: bool,
     pub help_scroll: i32,

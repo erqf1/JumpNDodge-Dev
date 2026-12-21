@@ -193,13 +193,12 @@ impl G {
     /// Ende einer Runde (in Python zweimal identisch im Kollisionscode)
     fn end_round_standard(&mut self, score: i64, difficulty: &str, round_start: f64, rp: &RuntimePowers) {
         let round_duration = now_secs() - round_start;
+        if self.daily_challenge_active { self.end_round_daily(score, difficulty, round_duration); return; }
         let mut gained = self.compute_coins(score, difficulty, round_duration);
         if rp.equipped.iter().any(|e| e == "Recovery") && ["Schwer", "Hardcore", "Unmöglich", "Dynamisch"].contains(&difficulty) {
             let req = if difficulty == "Schwer" { 15.0 } else { 10.0 };
             if round_duration >= req { gained += 3; }
         }
-        // Tägliche Herausforderung: Tagesbestwert, Serie, einmal am Tag Bonus-Münzen (nicht in Mod-Runden)
-        if self.daily_challenge_active && !self._round_modded { gained += self.finish_daily_run(score); }
         let round_seconds = round_duration as i64;
         if self._round_modded {
             // Mod-Runde: eigene Statistik/Highscores, keine echten Coins, nicht online (wie in Python)
@@ -223,7 +222,6 @@ impl G {
             if let Some(mut r) = self._last_recording.take() { r.score = score; self.save_recording(&r, false); }
             self.stop_music();
             self.show_game_over(score, gained, old, new_record, round_seconds);
-            if !self.game_running { self.end_daily_challenge(); }
             return;
         }
         let s = &mut self.stats;
@@ -266,12 +264,13 @@ impl G {
         self.save_section("best_times", None);
         self.stop_music();
         self.show_game_over(score, gained, old, new_record, round_seconds);
-        if !self.game_running { self.end_daily_challenge(); }
     }
 
     pub fn run_game(&mut self) {
         let mut clock = Clock::new();
-        self.daily_round_start();
+        // Tägliche Herausforderung: feste Strecke, festes Feld, keine Powers, keine Mods
+        let mut course = self.daily_round_start();
+        let daily = course.is_some();
         let mod_mode = if self.current_game_mode == "mod" { self._mod_mode.clone() } else { None };
         let (difficulty, mut speed, mut min_delay, mut max_delay): (String, f64, i64, i64) = if let Some(m) = &mod_mode {
             (format!("Mod: {}", m.name), m.speed, m.min_delay, m.max_delay)
@@ -290,7 +289,7 @@ impl G {
         let mut vy: f64 = 0.0;
         let mut trails: HashMap<String, Vec<Particle>> = all_trail_keys().into_iter().map(|k| (k, vec![])).collect();
         // Lua-Mods: Spielwerte, eigene Hindernisse, Ereignisse (Runden zählen getrennt)
-        let modded = self.mods.any_active() || mod_mode.is_some();
+        let modded = !daily && (self.mods.any_active() || mod_mode.is_some());
         self._round_modded = modded;
         let modm = if modded { self.mods.modifier() } else { super::mods::ModModifier::default() };
         let mod_obs = if modded { self.mods.obstacles() } else { vec![] };
@@ -308,11 +307,10 @@ impl G {
         let mut top_obstacles: Vec<Obstacle> = vec![];
         let mut powerups: Vec<Obstacle> = vec![];
         let mut obstacle_timer = 0i64;
-        let seed_scope = crate::util::SeedScope::enter(); // Tägliche Herausforderung: Hindernis-Zufall aus dem Tag
-        let mut obstacle_delay = randint(min_delay, max_delay);
+        let mut obstacle_delay = match course.as_mut() { Some(c) => c.ground_delay(), None => randint(min_delay, max_delay) };
         let mut top_timer = 0i64;
-        let mut top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w0) as f64)) as i64;
-        drop(seed_scope);
+        let mut top_delay = match course.as_mut() { Some(c) => c.top_delay(), None => (randint(900, 1600) as f64 * (800.0 / 400.max(w0) as f64)) as i64 };
+        let trace_spawns = std::env::var("JND_TRACE_SPAWNS").is_ok();
         let mut score: i64 = 0;
         let mut lives: i64 = (mod_mode.as_ref().map(|m| m.lives).unwrap_or(3) + modm.lives).max(1);
         let mut oneups_collected = 0;
@@ -330,7 +328,7 @@ impl G {
         } else { vec![] };
         let mut round_start = now_secs();
         let max_slots = self.get_max_slots();
-        let equipped: Vec<String> = self.powers_state.gstrs("equipped").into_iter().take(max_slots).collect();
+        let equipped: Vec<String> = if daily { vec![] } else { self.powers_state.gstrs("equipped").into_iter().take(max_slots).collect() };
         let mut rp = RuntimePowers::new(&equipped);
         let mut space_was_down = false;
         used_double_jump = false;
@@ -368,9 +366,11 @@ impl G {
         let mut wind_layer: Option<Surface> = None;
         // Aufzeichnung (Replay) und Geist des Rekordlaufs
         let mut rec = super::replay::Recording::new(w0, h0, self.get_player_color(), &difficulty);
-        let ghost = if self.settings.gb("ghost", true) && difficulty != "Custom" && !self.klassik_mode && !free_roam { self.load_best_recording(&difficulty) } else { None };
-        let friend_ghosts = if difficulty != "Custom" && !self.klassik_mode && !free_roam && mod_mode.is_none() { self.friend_ghosts_for(&difficulty) } else { vec![] };
+        let (daily_ghost, daily_rival) = if daily { let d = self.daily_date.clone(); self.daily_ghosts(&d) } else { (None, vec![]) };
+        let ghost = if daily { daily_ghost } else if self.settings.gb("ghost", true) && difficulty != "Custom" && !self.klassik_mode && !free_roam { self.load_best_recording(&difficulty) } else { None };
+        let friend_ghosts = if daily { daily_rival } else if difficulty != "Custom" && !self.klassik_mode && !free_roam && mod_mode.is_none() { self.friend_ghosts_for(&difficulty) } else { vec![] };
         let dark_round = self.is_dark_mode();
+        let daily_best = { let dc = self.stats.gobj("daily_challenge"); if dc.gs("date", "") == self.daily_date { dc.gi("best", 0) } else { 0 } };
         let perf = super::art::perf_on();
         loop {
             self.sync_window_size();
@@ -407,7 +407,7 @@ impl G {
                             round_start += now_secs() - pt;
                             clock.tick(0);
                             acc_ms = 0.0;
-                            if res == "menu" { self.stop_music(); self.game_running = false; self.in_menu = true; self.end_daily_challenge(); return; }
+                            if res == "menu" { self.stop_music(); self.game_running = false; self.in_menu = true; return; }
                             else if res == "restart" { self.stop_music(); return; }
                         } else {
                             let binds = rp.active_bindings();
@@ -556,8 +556,16 @@ impl G {
 
                 if rp.freeze_remaining == 0.0 { obstacle_timer += dt; }
                 if obstacle_timer >= obstacle_delay {
-                    let _seed = crate::util::SeedScope::enter();
                     obstacle_timer = 0;
+                    if let Some(c) = course.as_mut() {
+                        obstacle_delay = c.ground_delay();
+                        let g = c.next_ground();
+                        if trace_spawns { println!("[SPAWN] {} {:?} {}", tick_no, g, w); }
+                        match g {
+                            jnd_core::daily::Ground::OneUp => powerups.push(Obstacle::new(w, h - 100, 50, 50, "1up")),
+                            jnd_core::daily::Ground::Block => obstacles.push(Obstacle::new(w, h - 100, 50, 50, "normal")),
+                        }
+                    } else {
                     let mult = rp.speed_multiplier();
                     obstacle_delay = if mult > 0.0 { (randint(min_delay, max_delay) as f64 / mult) as i64 } else { 999_999 };
                     let mut chance = 0.015 * if rp.equipped.iter().any(|e| e == "Medic") { 1.15 } else { 1.0 };
@@ -580,6 +588,7 @@ impl G {
                         let t = self.pick_obstacle_type(&difficulty, if dynamic_mode { Some(speed) } else { None });
                         obstacles.extend(self.make_obstacle(w, &t));
                     }
+                    }
                 }
                 let top_active = !self.klassik_mode && !free_roam && (["Hardcore", "Unmöglich", "Albtraum", "Hölle"].contains(&difficulty.as_str())
                     || mod_mode.as_ref().map(|m| m.top).unwrap_or(false)
@@ -587,10 +596,16 @@ impl G {
                 if top_active {
                     if rp.freeze_remaining == 0.0 { top_timer += dt; }
                     if top_timer >= top_delay {
-                        let _seed = crate::util::SeedScope::enter();
                         top_timer = 0;
-                        top_obstacles.push(self.make_top_obstacle());
-                        top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w) as f64)) as i64;
+                        if let Some(c) = course.as_mut() {
+                            let x = c.next_top_x();
+                            if trace_spawns { println!("[SPAWN] {} Top {}", tick_no, x); }
+                            top_obstacles.push(Obstacle::new(x, -55, 50, 50, "floating"));
+                            top_delay = c.top_delay();
+                        } else {
+                            top_obstacles.push(self.make_top_obstacle());
+                            top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w) as f64)) as i64;
+                        }
                     }
                 }
                 let current_speed = speed * rp.speed_multiplier();
@@ -854,7 +869,7 @@ impl G {
                     let gy = (h - 50) as f64 - ((g.h - 50) as f64 - gy);
                     let gr = Rect::new(gx.round() as i32, gy.round() as i32, 50, 50);
                     super::art::draw_ghost(&bs, gr, g.color);
-                    let lbl = self.badge_font.render(&self.tde("Rekord", "Best"), true, (190, 190, 215));
+                    let lbl = self.badge_font.render(&if daily { self.get_text("daily_challenge_today") } else { self.tde("Rekord", "Best") }, true, (190, 190, 215));
                     bs.blit(&lbl, (gr.centerx() - lbl.get_width() / 2, gr.top() - lbl.get_height() - 2));
                 }
             }
@@ -887,10 +902,10 @@ impl G {
             let lh = 22;
             let (tx, ty) = (12, 10);
             let elapsed = (now_secs() - round_start) as i64;
-            let hs = if modded { self.modded_scores.gi(&difficulty, 0) } else { self.saved_scores.gi(&difficulty, 0) };
+            let hs = if daily { daily_best } else if modded { self.modded_scores.gi(&difficulty, 0) } else { self.saved_scores.gi(&difficulty, 0) };
             let coins = self.stats.gi("coins", 0);
             let lines = [format!("{}: {}", self.get_text("score"), score), format!("{}: {}", self.get_text("lives"), lives),
-                         format!("{}: {}", self.get_text("highscore"), hs), format!("{}: {}", self.get_text("coins"), coins)];
+                         format!("{}: {}", self.get_text(if daily { "daily_challenge_best" } else { "highscore" }), hs), format!("{}: {}", self.get_text("coins"), coins)];
             for (k, l) in lines.iter().enumerate() {
                 // Punkte hüpfen kurz, wenn sie steigen
                 let lift = if k == 0 && score_bump_ms > 0.0 { (2.0 * (score_bump_ms / 160.0)).round() as i32 } else { 0 };

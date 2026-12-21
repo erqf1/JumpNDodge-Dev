@@ -88,37 +88,10 @@ pub fn merged(a: &Obj, b: &Obj) -> Obj {
 }
 
 // ---- random wie Python ----
-// Tägliche Herausforderung: Hindernisse kommen aus einem festen Startwert (gleich für alle).
-// Nur Code innerhalb von `SeedScope::enter()` nimmt den gesetzten Zufall, alles andere
-// (Partikel, Effekte, Sterne) bleibt beim normalen Zufall – so hängt die Hindernisfolge nicht
-// davon ab, wie viele Effekte gerade laufen.
-thread_local! {
-    static SEEDED: std::cell::RefCell<Option<rand::rngs::StdRng>> = const { std::cell::RefCell::new(None) };
-    static SCOPE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-}
-/// Startwert für den Hindernis-Zufall setzen (`None` = wieder normaler Zufall)
-pub fn seed_spawn_rng(seed: Option<u64>) {
-    use rand::SeedableRng;
-    SEEDED.with(|s| *s.borrow_mut() = seed.map(rand::rngs::StdRng::seed_from_u64));
-}
-#[allow(dead_code)]
-pub fn spawn_rng_seeded() -> bool { SEEDED.with(|s| s.borrow().is_some()) }
-/// Solange der Wächter lebt, nehmen randint/random/choice … den gesetzten Startwert (falls einer gesetzt ist)
-pub struct SeedScope(());
-impl SeedScope { pub fn enter() -> SeedScope { SCOPE.with(|c| c.set(c.get() + 1)); SeedScope(()) } }
-impl Drop for SeedScope { fn drop(&mut self) { SCOPE.with(|c| c.set(c.get().saturating_sub(1))); } }
-fn with_rng<R>(f: impl FnOnce(&mut dyn rand::RngCore) -> R) -> R {
-    let mut f = Some(f);
-    if SCOPE.with(|c| c.get()) > 0 {
-        let r = SEEDED.with(|s| s.borrow_mut().as_mut().map(|rng| (f.take().unwrap())(rng)));
-        if let Some(r) = r { return r; }
-    }
-    (f.take().unwrap())(&mut rand::thread_rng())
-}
-pub fn randint(a: i64, b: i64) -> i64 { if b < a { a } else { with_rng(|r| r.gen_range(a..=b)) } }
-pub fn random() -> f64 { with_rng(|r| r.gen::<f64>()) }
+pub fn randint(a: i64, b: i64) -> i64 { if b < a { a } else { rand::thread_rng().gen_range(a..=b) } }
+pub fn random() -> f64 { rand::thread_rng().gen::<f64>() }
 pub fn uniform(a: f64, b: f64) -> f64 { a + (b - a) * random() }
-pub fn choice<T: Clone>(v: &[T]) -> T { let i = with_rng(|r| r.gen_range(0..v.len())); v[i].clone() }
+pub fn choice<T: Clone>(v: &[T]) -> T { v[rand::thread_rng().gen_range(0..v.len())].clone() }
 /// random.choices(items, weights=w, k=1)[0]
 pub fn weighted_choice<T: Clone>(items: &[T], weights: &[f64]) -> T {
     let total: f64 = weights.iter().sum();
@@ -129,7 +102,7 @@ pub fn weighted_choice<T: Clone>(items: &[T], weights: &[f64]) -> T {
     }
     items[items.len() - 1].clone()
 }
-pub fn shuffle<T>(v: &mut [T]) { use rand::seq::SliceRandom; with_rng(|r| v.shuffle(r)); }
+pub fn shuffle<T>(v: &mut [T]) { use rand::seq::SliceRandom; v.shuffle(&mut rand::thread_rng()); }
 pub fn sample<T: Clone>(v: &[T], k: usize) -> Vec<T> {
     use rand::seq::SliceRandom;
     v.choose_multiple(&mut rand::thread_rng(), k.min(v.len())).cloned().collect()
