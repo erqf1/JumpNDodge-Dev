@@ -7,11 +7,12 @@
 //! GET  /replays/best?user=U&diff=D
 //! POST /replays/share                       (Body: .jnr) -> Code
 //! GET  /replays/s/CODE
+//! /daily/...                                Tages-Rangliste, siehe `daily.rs`
 
 use jnd_core::net::ws::{HttpRequest, HttpResponse};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -31,17 +32,17 @@ pub fn parse_head(b: &[u8]) -> Option<(String, i64)> {
     Some((diff, score))
 }
 
-fn clean(s: &str, max: usize) -> Option<String> {
+pub(crate) fn clean(s: &str, max: usize) -> Option<String> {
     let s = s.trim().to_lowercase();
     let ok = !s.is_empty() && s.chars().count() <= max && s.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c));
     ok.then_some(s)
 }
-fn file_safe(s: &str) -> String { s.chars().map(|c| match c { 'ö' => 'o', 'ä' => 'a', 'ü' => 'u', 'ß' => 's', c if c.is_ascii_alphanumeric() || c == '_' || c == '-' => c, _ => '_' }).collect() }
+pub(crate) fn file_safe(s: &str) -> String { s.chars().map(|c| match c { 'ö' => 'o', 'ä' => 'a', 'ü' => 'u', 'ß' => 's', c if c.is_ascii_alphanumeric() || c == '_' || c == '-' => c, _ => '_' }).collect() }
 fn hash(k: &str) -> String { Sha256::digest(k.as_bytes()).iter().map(|b| format!("{:02x}", b)).collect() }
 
 pub struct ReplayStore {
     dir: Mutex<Option<PathBuf>>,
-    lock: Mutex<()>,
+    pub(crate) lock: Mutex<()>,
     shares: Mutex<(Instant, u32, u32)>,
 }
 
@@ -53,6 +54,7 @@ impl ReplayStore {
     pub fn handle(&self, r: &HttpRequest) -> HttpResponse {
         let Some(dir) = self.dir.lock().unwrap().clone() else { return HttpResponse::text(404, "Replays sind auf diesem Server aus"); };
         let path = r.path.trim_end_matches('/');
+        if path.starts_with("/daily/") { return crate::daily::handle(self, &dir, r); }
         match (r.method.as_str(), path) {
             ("GET", "/replays/ping") => HttpResponse::text(200, "ok"),
             ("POST", "/replays/best") => self.put_best(&dir, r),
@@ -70,21 +72,30 @@ impl ReplayStore {
         }
     }
 
+    /// Name gehört dem ersten Schlüssel, der ihn benutzt hat (`lock` muss gehalten werden)
+    pub(crate) fn check_owner(&self, dir: &Path, user: &str, key: &str) -> Result<(), HttpResponse> {
+        if key.len() < 16 || key.len() > 128 { return Err(HttpResponse::text(400, "key ungültig")); }
+        let path = dir.join("owners.json");
+        let mut owners: HashMap<String, String> = std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let hk = hash(key);
+        match owners.get(user) {
+            Some(h) if *h != hk => Err(HttpResponse::text(403, "Name gehört einem anderen Spiel")),
+            Some(_) => Ok(()),
+            None => {
+                owners.insert(user.to_string(), hk);
+                let _ = std::fs::create_dir_all(dir);
+                let _ = std::fs::write(&path, serde_json::to_string(&owners).unwrap_or_default());
+                Ok(())
+            }
+        }
+    }
+
     fn put_best(&self, dir: &PathBuf, r: &HttpRequest) -> HttpResponse {
         let (Some(u), Some(d), Some(k)) = (r.param("user").and_then(|u| clean(u, 32)), r.param("diff").and_then(|d| clean(d, 32)), r.param("key")) else { return HttpResponse::text(400, "user/diff/key fehlt"); };
-        if k.len() < 16 || k.len() > 128 { return HttpResponse::text(400, "key ungültig"); }
         let Some((rd, score)) = parse_head(&r.body) else { return HttpResponse::text(400, "kein Replay"); };
         if rd.to_lowercase() != d { return HttpResponse::text(400, "Schwierigkeit passt nicht"); }
         let _g = self.lock.lock().unwrap();
-        // Name gehört dem ersten Schlüssel
-        let owners_p = dir.join("owners.json");
-        let mut owners: HashMap<String, String> = std::fs::read_to_string(&owners_p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let hk = hash(k);
-        match owners.get(&u) {
-            Some(h) if *h != hk => return HttpResponse::text(403, "Name gehört einem anderen Spiel"),
-            Some(_) => {}
-            None => { owners.insert(u.clone(), hk); let _ = std::fs::create_dir_all(dir); let _ = std::fs::write(&owners_p, serde_json::to_string(&owners).unwrap_or_default()); }
-        }
+        if let Err(e) = self.check_owner(dir, &u, k) { return e; }
         let ud = dir.join("best").join(file_safe(&u));
         let f = ud.join(format!("{}.jnr", file_safe(&d)));
         let old = std::fs::read(&f).ok().and_then(|b| parse_head(&b)).map(|h| h.1).unwrap_or(-1);
