@@ -262,6 +262,9 @@ impl G {
         let st = self.session_times.gi(difficulty, 0).max(round_seconds);
         self.session_times.insert(difficulty.into(), json!(st));
         self.save_section("best_times", None);
+        // Eigene Regeln (Custom) zählen nur als gespielte Runde
+        let r = if difficulty == "Custom" { Default::default() } else { super::achievements::Round { score, seconds: round_seconds, ..self._ach_round } };
+        self.check_achievements(&r);
         self.stop_music();
         self.show_game_over(score, gained, old, new_record, round_seconds);
     }
@@ -314,6 +317,7 @@ impl G {
         let mut score: i64 = 0;
         let mut lives: i64 = (mod_mode.as_ref().map(|m| m.lives).unwrap_or(3) + modm.lives).max(1);
         let mut oneups_collected = 0;
+        self._ach_round = Default::default();
         let mut hit_invuln: i64 = 0;
         let custom = self.current_game_mode == "custom";
         let wind_h = custom && (self.settings.gb("custom_wind_sides", false) || self.settings.gb("custom_wind_all", false));
@@ -718,13 +722,14 @@ impl G {
                     if player.colliderect(&powerups[i].r) {
                         lives += 1;
                         oneups_collected += 1;
+                        self._ach_round.oneups += 1;
                         let t = self.stats.gi("total_1ups", 0) + 1;
                         self.stats.insert("total_1ups".into(), json!(t));
                         if fx_on { let pr = powerups[i].r; fx.sparkle(pr.centerx() as f64, pr.centery() as f64, super::art::ONEUP, 18); }
                         powerups.remove(i);
                         self.play_sound(Snd::OneUp);
                         self.show_1up_text_overlay(Some(player));
-                        self.push_overlay("1-UP eingesammelt", super::art::darken(super::art::ONEUP, 0.1), 1.5, Some((player.centerx(), player.top() - 20)));
+                        self.overlay_tde("1-UP eingesammelt", "1-UP collected", super::art::darken(super::art::ONEUP, 0.1), 1.5, Some((player.centerx(), player.top() - 20)));
                         continue;
                     }
                     i += 1;
@@ -741,9 +746,11 @@ impl G {
                             let t = self.get_text("protected");
                             self.push_overlay(&t, PURPLE, 1.5, Some((player.centerx(), player.top() - 20)));
                         } else if rp.auto_dodge && random() < 0.05 {
-                            self.push_overlay("Auto Dodge!", (0, 200, 0), 1.5, Some((player.centerx(), player.top() - 20)));
+                            self.overlay_tde("Automatisch ausgewichen!", "Auto dodge!", (0, 200, 0), 1.5, Some((player.centerx(), player.top() - 20)));
                         } else {
                             lives -= 1;
+                            if self._ach_round.hits == 0 { self._ach_round.clean_score = score; }
+                            self._ach_round.hits += 1;
                             hit_invuln = 750;
                             self.play_sound_v(Snd::Hit, "hit_volume");
                             if rumble { self.display.rumble(if lives <= 0 { 1.0 } else { 0.6 }, if lives <= 0 { 380 } else { 180 }); }
@@ -765,11 +772,12 @@ impl G {
                         if lives <= 0 {
                             if rp.phoenix && rp.phoenix_cd == 0.0 {
                                 lives = 2;
+                                self._ach_round.phoenix = true;
                                 rp.phoenix_cd = 120000.0;
                                 rp.phoenix_invuln_remaining = 2000.0;
                                 rp.phoenix_slow_remaining = 6000.0;
                                 self.flash_timer = 1000.0;
-                                self.push_overlay("Phoenix Revival!", (150, 50, 200), 2.0, None);
+                                self.overlay_tde("Phönix-Wiederbelebung!", "Phoenix revival!", (150, 50, 200), 2.0, None);
                             } else {
                                 self._last_recording = Some(std::mem::replace(&mut rec, super::replay::Recording::new(0, 0, (0, 0, 0), "")));
                                 self.end_round_standard(score, &difficulty, round_start, &rp);
@@ -978,16 +986,17 @@ impl G {
             if binds.len() >= 2 { self.hud_text(&format!("E: {}", binds[1]), w - 220, pys); }
             super::art::pmark("hud");
             self.draw_overlays_ingame();
-            self.draw_ingame_achievement_banner(&bs);
             super::art::pmark("overlays");
             if super::art::legacy() { for t in self.equipped_trails() { if let Some(l) = trails.get(&t) { draw_trail_particles(&bs, &t, l); } } }
             super::art::pmark("trails");
-            if self.flash_timer > 0.0 {
+            // "Blitzen reduzieren": kein weißes Aufblitzen, roter Rand ohne Pulsieren
+            let calm = self.settings.gb("reduce_flash", false);
+            if self.flash_timer > 0.0 && !calm {
                 bs.fill_blend((255, 255, 255), 255.min((self.flash_timer / 10.0) as i32));
             }
             if lives == 1 {
                 let pulse = 0.3 + 0.55 * (almost_dead_pulse * std::f64::consts::PI / heartbeat_interval).sin().abs();
-                self.draw_almost_dead_vignette(pulse);
+                self.draw_almost_dead_vignette(if calm { 0.4 } else { pulse });
             }
             super::art::pmark("flash+vignette");
             // Letztes Bild fürs Pausenmenü: Puffer tauschen statt jedes Bild kopieren (3 ms bei 1440p)

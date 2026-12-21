@@ -349,6 +349,36 @@ pub fn default_settings() -> Value {
     })
 }
 
+/// Letzte Version, zu der man mit der Sicherung zurück kann
+pub const BACKUP_DIR: &str = "backup-5.13.1";
+
+/// Einmalige Sicherung des Spielstands, bevor diese Version zum ersten Mal etwas schreibt.
+/// Gibt es sie schon (oder noch gar keinen Spielstand), passiert nichts - sie wird nie überschrieben.
+/// Rückgabe: true = jetzt angelegt.
+pub fn backup_before_first_start(data: &Path) -> std::io::Result<bool> {
+    let dir = data.join(BACKUP_DIR);
+    if dir.exists() || !data.join("gameplay.json").is_file() { return Ok(false); }
+    // Erst vollständig in einen Zwischenordner, damit nie eine halbe Sicherung als fertig gilt
+    let tmp = data.join(format!("{BACKUP_DIR}.tmp"));
+    if tmp.exists() { std::fs::remove_dir_all(&tmp)?; }
+    std::fs::create_dir_all(&tmp)?;
+    for e in std::fs::read_dir(data)?.flatten() {
+        let p = e.path();
+        if p.is_file() && p.extension().is_some_and(|x| x == "json") { std::fs::copy(&p, tmp.join(e.file_name()))?; }
+    }
+    let modded = data.join("mods").join("modded_data.json");
+    if modded.is_file() {
+        std::fs::create_dir_all(tmp.join("mods"))?;
+        std::fs::copy(&modded, tmp.join("mods").join("modded_data.json"))?;
+    }
+    std::fs::write(tmp.join("LIESMICH.txt"), "Spielstand vor dem ersten Start von JumpNDodge 5.14.0.\r\n\
+        Zurück zu 5.13.1: Spiel beenden, diese Dateien in den Ordner data kopieren (ersetzen), 5.13.1 starten.\r\n\r\n\
+        Your save game from before the first start of JumpNDodge 5.14.0.\r\n\
+        To go back to 5.13.1: quit the game, copy these files into the data folder (replace), start 5.13.1.\r\n")?;
+    std::fs::rename(&tmp, &dir)?;
+    Ok(true)
+}
+
 /// Ordner für Spielstand (data/), Sounds, Custom-Sprachen und key.txt.
 /// - Portable, Windows-Installation, alte Python-Installation: neben dem Programm (wie bisher).
 /// - Paket-Installation (/usr, /opt, macOS-.app) oder schreibgeschützter Ordner (z.B. Program Files):
@@ -395,5 +425,32 @@ pub fn user_data_dir() -> PathBuf {
         home.join("Library").join("Application Support").join("JumpNDodge")
     } else {
         std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".local").join("share")).join("JumpNDodge")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sicherung_nur_einmal() {
+        let data = std::env::temp_dir().join(format!("jnd-backup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(data.join("mods")).unwrap();
+        // neuer Spieler: nichts zu sichern
+        assert!(!backup_before_first_start(&data).unwrap());
+        assert!(!data.join(BACKUP_DIR).exists());
+        std::fs::write(data.join("gameplay.json"), "alt").unwrap();
+        std::fs::write(data.join("mods/modded_data.json"), "mod").unwrap();
+        std::fs::create_dir_all(data.join(format!("{BACKUP_DIR}.tmp"))).unwrap(); // abgebrochener Versuch
+        assert!(backup_before_first_start(&data).unwrap());
+        // spätere Starts lassen die Sicherung in Ruhe
+        std::fs::write(data.join("gameplay.json"), "neu").unwrap();
+        assert!(!backup_before_first_start(&data).unwrap());
+        let b = data.join(BACKUP_DIR);
+        assert_eq!(std::fs::read_to_string(b.join("gameplay.json")).unwrap(), "alt");
+        assert_eq!(std::fs::read_to_string(b.join("mods/modded_data.json")).unwrap(), "mod");
+        assert!(!data.join(format!("{BACKUP_DIR}.tmp")).exists());
+        std::fs::remove_dir_all(&data).unwrap();
     }
 }

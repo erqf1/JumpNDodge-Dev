@@ -108,9 +108,9 @@ impl G {
                     let r = |i: usize| sim.players[i].rect;
                     let at = |i: usize| Some((r(i).centerx(), r(i).top() - 20));
                     match *ev {
-                        SimEvent::Revived(i) => self.push_overlay(&format!("P{} wiederbelebt!", i + 1), P_OVERLAY[i], 1.5, at(i)),
+                        SimEvent::Revived(i) => self.push_overlay(&format!("P{} {}", i + 1, self.tde("wiederbelebt!", "revived!")), P_OVERLAY[i], 1.5, at(i)),
                         SimEvent::OneUp(i) => self.push_overlay(&format!("1-UP! (P{})", i + 1), super::art::ONEUP, 1.5, at(i)),
-                        SimEvent::Hit(i) => { self.play_sound_v(Snd::Hit, "hit_volume"); self.push_overlay(&format!("P{} Treffer!", i + 1), P_OVERLAY[i], 1.5, at(i)); }
+                        SimEvent::Hit(i) => { self.play_sound_v(Snd::Hit, "hit_volume"); self.push_overlay(&format!("P{} {}", i + 1, self.tde("getroffen!", "hit!")), P_OVERLAY[i], 1.5, at(i)); }
                         SimEvent::Died(_) => self.play_sound_v(Snd::Hit, "hit_volume"),
                     }
                 }
@@ -173,8 +173,8 @@ impl G {
             bs.blit(&is, (w / 2 - is.get_width() / 2, 10 + ss.get_height() + 2));
             let hint = sf.render(&self.get_text("esc_menu_hint"), true, (90, 90, 110));
             bs.blit(&hint, (w / 2 - hint.get_width() / 2, h - 18));
-            if !sim.players[0].alive { let e = mf.render("P1 ELIMINATED", true, (200, 70, 70)); bs.blit(&e, (20, h / 2 - e.get_height() / 2)); }
-            if !sim.players[1].alive { let e = mf.render("P2 ELIMINATED", true, (200, 70, 70)); bs.blit(&e, (w - e.get_width() - 20, h / 2 - e.get_height() / 2)); }
+            if !sim.players[0].alive { let e = mf.render(&format!("P1 {}", self.tde("ausgeschieden", "eliminated")), true, (200, 70, 70)); bs.blit(&e, (20, h / 2 - e.get_height() / 2)); }
+            if !sim.players[1].alive { let e = mf.render(&format!("P2 {}", self.tde("ausgeschieden", "eliminated")), true, (200, 70, 70)); bs.blit(&e, (w - e.get_width() - 20, h / 2 - e.get_height() / 2)); }
             self.cleanup_overlays();
             for o in self.overlays.clone() {
                 let t = sf.render(&o.text, true, o.color);

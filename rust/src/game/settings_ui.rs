@@ -143,6 +143,7 @@ impl G {
             PAGE_GAME => vec![
                 r("language", self.get_text("language"), self.lang(), None),
                 r("focus_pause", self.tde("Pause, wenn das Fenster den Fokus verliert", "Pause when the window loses focus"), self.onoff(s.gb("pause_on_focus_loss", true)), Some(s.gb("pause_on_focus_loss", true))),
+                r("reduce_flash", self.tde("Blitzen reduzieren", "Reduce flashing"), self.onoff(s.gb("reduce_flash", false)), Some(s.gb("reduce_flash", false))),
                 r("ghost", self.tde("Rekord-Geist anzeigen", "Show best-run ghost"), self.onoff(s.gb("ghost", true)), Some(s.gb("ghost", true))),
                 r("friend_ghosts", self.tde("Geister von Freunden", "Friends' ghosts"), self.onoff(s.gb("friend_ghosts", true)), Some(s.gb("friend_ghosts", true))),
                 r("ghost_share", self.tde("Meine Bestläufe für Freunde hochladen", "Upload my best runs for friends"), self.onoff(s.gb("ghost_share", true)), Some(s.gb("ghost_share", true))),
@@ -312,6 +313,7 @@ impl G {
                 self.push_overlay(&msg, (150, 130, 230), 3.0, None);
             }
             "effects" => self.flip_bool("effects", true),
+            "reduce_flash" => self.flip_bool("reduce_flash", false),
             "bg_stars" => self.flip_bool("bg_stars", true),
             "bg_rings_enabled" => self.flip_bool("bg_rings_enabled", true),
             "bg_animated" => self.flip_bool("bg_animated", true),

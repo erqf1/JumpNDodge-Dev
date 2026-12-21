@@ -52,7 +52,7 @@ const DEV_COMMANDS: &[(&str, &str)] = &[
     ("mods", "Mods-Menü öffnen"),
     ("help", "Diese Liste anzeigen"),
     ("tutorial", "Tutorial öffnen"),
-    ("achievements", "Achievements-Screen öffnen (im Spiel normal nicht erreichbar)"),
+    ("achievements", "Achievements-Screen öffnen"),
     ("language_select", "Sprachauswahl öffnen"),
     ("game", "Direkt eine Standard-Runde starten"),
     ("game2p", "Direkt eine 2-Spieler-Runde starten"),
@@ -239,6 +239,20 @@ impl G {
                 let (d, seed) = jnd_core::daily::spec_for(&dt);
                 println!("[DEV] Tag {} -> {} (Startwert {:x})", dt, d, seed);
             }
+            // Nur im Debug-Build, für die automatischen Tests: Profil anlegen, Online-Namen und Statistik setzen
+            "test_profile" if cfg!(debug_assertions) => {
+                let n = args.first().copied().unwrap_or("Test").to_string();
+                if !self.get_all_profiles().contains_key(&n) { self.create_profile(&n); }
+                self._enter_profile(&n);
+            }
+            "test_username" if cfg!(debug_assertions) => { self.current_profile_username = args.first().map(|s| s.to_string()); }
+            "test_stat" if cfg!(debug_assertions) => {
+                if let (Some(k), Some(Ok(v))) = (args.first(), args.get(1).map(|v| serde_json::from_str::<serde_json::Value>(v))) {
+                    self.stats.insert(k.to_string(), v);
+                    self.save_section("stats", None);
+                }
+            }
+            "test_ach" if cfg!(debug_assertions) => { self.check_achievements(&Default::default()); }
             "add_coins" => {
                 let n = parse_int(args, 0, 100);
                 let c = self.stats.gi("coins", 0) + n;

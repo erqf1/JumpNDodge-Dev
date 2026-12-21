@@ -13,6 +13,7 @@ pub mod devconsole;
 pub mod mainloop;
 pub mod icon;
 pub mod loadout;
+pub mod achievements;
 pub mod art;
 pub mod ui_c;
 pub mod settings_ui;

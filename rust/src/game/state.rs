@@ -330,10 +330,10 @@ pub struct G {
     pub _chat_loading: bool,
     pub _redeem_code_pending: Option<(String, i64)>,
     pub _rename_pending_local_name: Option<String>,
-    pub achievement_popup_queue: Vec<crate::game::screens_b::AchPopup>,
+    pub achievement_popup_queue: Vec<crate::game::achievements::AchPopup>,
     pub _ach_scroll: i32,
-    pub _ach_row_rects: Vec<(Rect, String)>,
-    pub _ach_detail_code: Option<String>,
+    /// Treffer / 1-UPs / Phoenix der laufenden Runde (für die Erfolge)
+    pub _ach_round: crate::game::achievements::Round,
     pub _ctrl_active_tab: usize,
     pub HELP_TEXTS: std::collections::HashMap<String, String>,
     pub current_stat_tab: usize,

@@ -15,9 +15,9 @@ impl G {
             let (w, h) = (self.WIDTH, self.HEIGHT);
             let cx = w / 2;
             let (title_text, title_color) = match winner {
-                Some("p1") => ("Spieler 1 gewinnt!".to_string(), BLUE),
-                Some("p2") => ("Spieler 2 gewinnt!".to_string(), (255, 120, 0)),
-                Some("draw") => ("Unentschieden!".to_string(), (220, 200, 0)),
+                Some("p1") => (self.tde("Spieler 1 gewinnt!", "Player 1 wins!"), BLUE),
+                Some("p2") => (self.tde("Spieler 2 gewinnt!", "Player 2 wins!"), (255, 120, 0)),
+                Some("draw") => (self.tde("Unentschieden!", "Draw!"), (220, 200, 0)),
                 _ => ("Game Over!".to_string(), self.get_text_color()),
             };
             let panel = Rect::new(cx - 240, h / 2 - 200, 480, 320);
@@ -26,7 +26,7 @@ impl G {
             let tsh = self.font.render(&title_text, true, (0, 0, 0));
             bs.blit(&tsh, (cx - ts.get_width() / 2 + 3, h / 2 - 148));
             bs.blit(&ts, (cx - ts.get_width() / 2, h / 2 - 150));
-            let sc = self.menu_font.render(&format!("Score: {}   ·   {}s", score, survived_seconds), true, self.get_text_color());
+            let sc = self.menu_font.render(&format!("{}: {}   ·   {}s", self.get_text("score"), score, survived_seconds), true, self.get_text_color());
             bs.blit(&sc, (cx - sc.get_width() / 2, h / 2 - 75));
             let mode_str = if self.two_player_submode == "vs" { self.get_text("vs_mode_label") } else { self.get_text("coop_mode_label") };
             let diff = DIFFICULTIES[self.difficulty_index];
@@ -41,15 +41,16 @@ impl G {
             let rematch_hl = rematch_rect.collidepoint(mp) || self.nav_is_focused_d("game_over_2p", 1, 2, 1);
             let mf = self.menu_font.clone();
             self.draw_ui_button(&bs, menu_rect, &self.get_text("back"), BtnOpts { font: Some(mf.clone()), hovered: menu_hl, ..Default::default() });
-            self.draw_ui_button(&bs, rematch_rect, "Rematch ↺", BtnOpts {
+            self.draw_ui_button(&bs, rematch_rect, &self.tde("Nochmal!", "Rematch!"), BtnOpts {
                 font: Some(mf.clone()), hovered: rematch_hl, base_color: Some((0, 130, 60)), hover_color: Some((30, 175, 90)),
                 text_color: Some((255, 255, 255)), border_color: Some((60, 90, 70)), hover_border_color: Some((190, 255, 210)),
                 hover_border_width: Some(3), ..Default::default()
             });
             if self._server_reachable == Some(false) {
-                let off = self.small_font.render(&self.get_text("offline_hint"), true, (210, 150, 70));
+                let off = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
                 bs.blit(&off, (cx - off.get_width() / 2, btn_y + 58));
             }
+            self.draw_achievement_popups(&bs);
             self.flip();
             for ev in self.event_get() {
                 match ev {
@@ -108,16 +109,16 @@ impl G {
                 self.draw_daily_result(&bs, cx, h / 2, &dr, coins_gained);
             } else if new_record {
                 let col = ui_glow_pulse((255, 215, 0), 4.0, 0.75, None);
-                let l1 = self.menu_font.render(&format!("Neuer Highscore:  {}", new_hs), true, col);
-                let l2 = self.small_font.render(&format!("Alter Highscore:  {}", old_highscore), true, (170, 170, 170));
+                let l1 = self.menu_font.render(&format!("{}:  {}", self.tde("Neuer Highscore", "New high score"), new_hs), true, col);
+                let l2 = self.small_font.render(&format!("{}:  {}", self.tde("Alter Highscore", "Previous high score"), old_highscore), true, (170, 170, 170));
                 bs.blit(&l1, (cx - l1.get_width() / 2, h / 2 - 52));
                 bs.blit(&l2, (cx - l2.get_width() / 2, h / 2 - 20));
             } else {
-                let l = self.menu_font.render(&format!("Highscore:  {}", new_hs), true, (180, 180, 210));
+                let l = self.menu_font.render(&format!("{}:  {}", self.get_text("table_highscore"), new_hs), true, (180, 180, 210));
                 bs.blit(&l, (cx - l.get_width() / 2, h / 2 - 44));
             }
             if self.daily_result.is_none() {
-                let gs = self.small_font.render(&format!("+{} Coins", coins_gained), true, GOLD);
+                let gs = self.small_font.render(&format!("+{} {}", coins_gained, self.get_text("coins")), true, GOLD);
                 bs.blit(&gs, (cx - gs.get_width() / 2, h / 2 + 20));
             }
             let btn_y = h / 2 + 60;
@@ -142,9 +143,10 @@ impl G {
             let rs = self.small_font.render(&format!("R: {}   ·   M: {}", self.get_text("retry"), self.get_text("back")), true, (130, 130, 150));
             bs.blit(&rs, (cx - rs.get_width() / 2, btn_y + 102));
             if self._server_reachable == Some(false) {
-                let off = self.small_font.render(&self.get_text("offline_hint"), true, (210, 150, 70));
+                let off = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
                 bs.blit(&off, (cx - off.get_width() / 2, btn_y + 102 + rs.get_height() + 6));
             }
+            self.draw_achievement_popups(&bs);
             self.flip();
             for ev in self.event_get() {
                 match ev {

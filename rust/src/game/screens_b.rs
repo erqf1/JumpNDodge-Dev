@@ -1,4 +1,4 @@
-//! Erfolge, Overlays/Popups, Steuerung, Einstellungen (Python 9649-10390, 11380-11485, 13882-14020).
+//! Overlays, Steuerung, Einstellungen (Python 9649-10390, 11380-11485, 13882-14020).
 
 use super::core::*;
 use super::state::{Overlay, Snd, G};
@@ -7,40 +7,7 @@ use crate::pg::*;
 use crate::util::*;
 use serde_json::{json, Value};
 
-pub const ACHIEVEMENT_CATS: [(&str, &[&str]); 7] = [
-    ("🎯 Score", &["score_10", "score_50", "score_100", "score_200", "score_500", "score_1000"]),
-    ("🔁 Runden", &["first_round", "five_rounds", "ten_rounds", "twenty_rounds", "fifty_rounds"]),
-    ("🔥 Hardcore", &["hardcore_start", "hardcore_survivor"]),
-    ("Unmöglich", &["impossible_start", "impossible_survivor"]),
-    ("💚 Pickups", &["pickup_1up", "pickup_3x_1up", "pickup_10x_1up"]),
-    ("💰 Coins", &["coins_100", "coins_500", "coins_1000"]),
-    ("🏆 Bonus", &["no_damage_run", "speed_demon"]),
-];
-const ACH_POPUP_DURATION: f64 = 3.5;
-
-pub fn ach_defined(code: &str) -> bool { d("achievement_defs").gv(code).is_some() }
-pub fn ach_coins(code: &str) -> i64 { d("achievement_defs").gv(code).and_then(|v| v.as_array()).map(|a| as_i(&a[1]).unwrap_or(0)).unwrap_or(0) }
-
-#[derive(Clone)]
-pub struct AchPopup { pub title: String, pub coins: i64, pub start_time: f64 }
-
 impl G {
-    pub fn get_achievement_name(&self, code: &str) -> String {
-        match d("achievement_defs").gv(code).and_then(|v| v.as_array()) {
-            Some(a) => match &a[0] {
-                Value::Object(_) => a[0].gos(&self.lang()).or_else(|| a[0].gos("Deutsch")).unwrap_or_else(|| code.into()),
-                other => py_str(other),
-            },
-            None => py_str(&json!({})),
-        }
-    }
-    pub fn get_achievement_description(&self, code: &str) -> String {
-        let desc = d("achievement_descriptions").gv(code).cloned().unwrap_or(json!({}));
-        desc.gos(&self.lang()).or_else(|| desc.gos("Deutsch")).or_else(|| desc.gos("English")).unwrap_or_default()
-    }
-    /// check_achievements(context) - in der Python-Version vorübergehend deaktiviert (gibt [] zurück)
-    pub fn check_achievements(&mut self, _ctx: &serde_json::Map<String, Value>) -> Vec<(String, String, i64)> { vec![] }
-
     // ---------------- Overlays ----------------
     pub fn push_overlay(&mut self, text: &str, color: (i32, i32, i32), duration: f64, pos: Option<(i32, i32)>) {
         let lang = self.lang();
@@ -53,71 +20,6 @@ impl G {
         let now = now_secs();
         self.overlays.retain(|o| o.until > now);
     }
-    pub fn push_achievement_popup(&mut self, title: &str, coins: i64) {
-        self.achievement_popup_queue.push(AchPopup { title: title.into(), coins, start_time: now_secs() });
-    }
-    pub fn draw_achievement_popups(&mut self, surface: &Surface) {
-        let now = now_secs();
-        self.achievement_popup_queue.retain(|p| now - p.start_time < ACH_POPUP_DURATION);
-        let Some(p) = self.achievement_popup_queue.first().cloned() else { return; };
-        let age = now - p.start_time;
-        let slide = (age / 0.3).min(1.0);
-        let ft = ACH_POPUP_DURATION - 0.5;
-        let fade = if age > ft { (1.0 - (age - ft) / 0.5).max(0.0) } else { 1.0 };
-        let tf = slide * fade;
-        let (pw, ph) = (300, 72);
-        let px = (self.WIDTH as f64 - pw as f64 - 12.0 + (1.0 - tf) * (pw as f64 + 20.0)) as i32;
-        let py = self.HEIGHT - ph - 60;
-        let gv = (200.0 + 55.0 * (now * 5.0).sin()) as i32;
-        let gc = (gv, (gv as f64 * 0.78) as i32, 30);
-        draw::rect(surface, (22, 18, 40), Rect::new(px, py, pw, ph), 0, 10);
-        draw::rect(surface, ((gv as f64 * 0.4) as i32, (gv as f64 * 0.3) as i32, 10), Rect::new(px - 3, py - 3, pw + 6, ph + 6), 2, 13);
-        draw::rect(surface, gc, Rect::new(px, py, pw, ph), 2, 10);
-        let sf = self.small_font.clone();
-        surface.blit(&sf.render("Achievement Unlocked!", true, (255, 195, 50)), (px + 10, py + 9));
-        surface.blit(&sf.render(&p.title, true, (220, 220, 255)), (px + 10, py + 38));
-        if p.coins > 0 {
-            let cs = sf.render(&format!("+{} Coins", p.coins), true, (255, 220, 60));
-            surface.blit(&cs, (px + pw - cs.get_width() - 10, py + 38));
-        }
-    }
-    pub fn draw_ingame_achievement_banner(&mut self, surface: &Surface) {
-        let now = now_secs();
-        let Some(p) = self.achievement_popup_queue.first().cloned() else { return; };
-        let age = now - p.start_time;
-        if age >= ACH_POPUP_DURATION { return; }
-        let slide = (age / 0.25).min(1.0);
-        let ft = ACH_POPUP_DURATION - 0.6;
-        let fade = if age > ft { (1.0 - (age - ft) / 0.6).max(0.0) } else { 1.0 };
-        let alpha = (255.0 * slide * fade) as i32;
-        if alpha <= 0 { return; }
-        let (bw, bh) = (340, 58);
-        let bx = self.WIDTH / 2 - bw / 2;
-        let by = (8.0 + (1.0 - slide) * (-(bh as f64) - 12.0)) as i32;
-        let gv = (200.0 + 55.0 * (now * 5.0).sin()) as i32;
-        let gc = (gv, (gv as f64 * 0.78) as i32, 30);
-        let banner = Surface::new_alpha(bw, bh);
-        banner.fill((22, 18, 40, alpha.min(230)));
-        draw::rect(&banner, (gc.0, gc.1, gc.2, alpha), Rect::new(0, 0, bw, bh), 2, 10);
-        let sf = self.small_font.clone();
-        let hdr = sf.render("Achievement Unlocked!", true, (255, 195, 50));
-        hdr.set_alpha(Some(alpha));
-        banner.blit(&hdr, (bw / 2 - hdr.get_width() / 2, 6));
-        let ts = sf.render(&p.title, true, (220, 220, 255));
-        ts.set_alpha(Some(alpha));
-        let mut tx = bw / 2 - ts.get_width() / 2;
-        if p.coins > 0 {
-            let cs = sf.render(&format!("+{}", p.coins), true, (255, 220, 60));
-            cs.set_alpha(Some(alpha));
-            tx = 10.max(bw / 2 - ts.get_width() / 2 - cs.get_width() / 2 - 4);
-            banner.blit(&ts, (tx, 32));
-            banner.blit(&cs, (tx + ts.get_width() + 8, 32));
-        } else {
-            banner.blit(&ts, (tx, 32));
-        }
-        surface.blit(&banner, (bx, by));
-    }
-
     pub fn show_1up_text_overlay(&mut self, player_rect: Option<Rect>) {
         let pos = player_rect.map(|r| (r.centerx(), r.top() - 30));
         self.push_overlay("1-UP!", (0, 150, 0), 1.5, pos);
@@ -130,127 +32,6 @@ impl G {
             None => 0,
             Some(r) if r.fract() != 0.0 => (score as f64 / r).ceil() as i64,
             Some(r) => score.div_euclid(r as i64),
-        }
-    }
-
-    // ---------------- Erfolge-Bildschirm ----------------
-    pub fn draw_achievements_screen(&mut self) -> Rect {
-        self._ach_row_rects.clear();
-        let mp = self.get_mouse_pos_logical();
-        let dark = self.is_dark_mode();
-        self.fill_bg(true);
-        let bs = self.base_surface.clone();
-        let (w, h) = (self.WIDTH, self.HEIGHT);
-        self.draw_title_shadow(&bs, &self.get_text("achievements"), 20);
-        self.draw_coin_display(&bs);
-        let total_rows: usize = ACHIEVEMENT_CATS.iter().map(|(_, c)| c.iter().filter(|x| ach_defined(x)).count()).sum();
-        let nav_total = total_rows + 1;
-        let back = Rect::new(w - 120, 15, 100, 35);
-        let hov = back.collidepoint(mp) || self.nav_is_focused("achievements", total_rows, nav_total);
-        self.draw_ui_button(&bs, back, &self.get_text("back"), BtnOpts { font: Some(self.small_font.clone()), hovered: hov, radius: Some(10), ..Default::default() });
-        let content_top = 75;
-        let fade_top = content_top + 18;
-        let fade_bottom = h - 45;
-        let unl: usize = ACHIEVEMENT_CATS.iter().map(|(_, c)| c.iter().filter(|x| self.achievements.gb(x, false)).count()).sum();
-        let tc: usize = ACHIEVEMENT_CATS.iter().map(|(_, c)| c.len()).sum();
-        let sf = self.small_font.clone();
-        let ps = sf.render(&format!("{}/{}", unl, tc), true, if dark { (180, 210, 120) } else { (60, 120, 60) });
-        bs.blit(&ps, (w / 2 - ps.get_width() / 2, content_top - 20));
-        let mut y = content_top - self._ach_scroll;
-        bs.set_clip(Some(Rect::new(0, fade_top, w, fade_bottom - fade_top)));
-        for (cat, codes) in ACHIEVEMENT_CATS.iter() {
-            let uc = codes.iter().filter(|c| self.achievements.gb(c, false)).count();
-            let all = uc == codes.len();
-            let hc = if all { (255, 210, 50) } else if dark { (160, 160, 210) } else { (80, 80, 140) };
-            let hs = sf.render(&format!("{}  {}/{}", cat, uc, codes.len()), true, hc);
-            if fade_top <= y + 24 && y < fade_bottom { bs.blit(&hs, (55, y + 3)); }
-            y += 28;
-            for (ci, code) in codes.iter().enumerate() {
-                if !ach_defined(code) { continue; }
-                let unlocked = self.achievements.gb(code, false);
-                let tt = self.get_achievement_name(code);
-                let coins = ach_coins(code);
-                let ar = Rect::new(55, y, w - 110, 32);
-                let idx = self._ach_row_rects.len();
-                self._ach_row_rects.push((ar, code.to_string()));
-                if y + 32 > fade_top && y < fade_bottom {
-                    let (bg, bc, tcol, prefix) = if unlocked {
-                        (if dark { (28, 78, 48) } else { (210, 240, 220) }, (70, 190, 110), if dark { (190, 255, 210) } else { (20, 100, 50) }, "✔ ")
-                    } else {
-                        (if dark { (38, 38, 52) } else { (220, 220, 228) }, if dark { (65, 65, 88) } else { (180, 180, 200) }, if dark { (95, 95, 125) } else { (140, 140, 160) }, "")
-                    };
-                    let hr = (ar.collidepoint(mp) || self.nav_is_focused("achievements", idx, nav_total)) && self._ach_detail_code.is_none();
-                    draw::rect(&bs, if hr { if dark { (45, 95, 65) } else { (195, 230, 210) } } else { bg }, ar, 0, 7);
-                    draw::rect(&bs, bc, ar, 2, 7);
-                    if unlocked {
-                        let gv = (160.0 + 60.0 * (now_secs() * 3.0 + ci as f64 * 0.8).sin()) as i32;
-                        draw::rect(&bs, (gv, (gv as f64 * 0.85) as i32, (gv as f64 * 0.3) as i32), ar, 1, 7);
-                    }
-                    bs.blit(&sf.render(&format!("{}{}", prefix, tt), true, tcol), (63, y + 7));
-                    if coins > 0 {
-                        let cl = sf.render(&format!("+{}", coins), true, if unlocked { (255, 210, 50) } else { (120, 100, 40) });
-                        bs.blit(&cl, (ar.right() - cl.get_width() - 10, y + 7));
-                    }
-                }
-                y += 36;
-            }
-            y += 10;
-        }
-        bs.set_clip(None);
-        let total_h = y + self._ach_scroll - content_top;
-        let vis_h = fade_bottom - fade_top;
-        if total_h > vis_h {
-            let sb_h = 30.max(vis_h * vis_h / total_h);
-            let sb_y = fade_top + (self._ach_scroll as f64 / 1.max(total_h - vis_h) as f64 * (vis_h - sb_h) as f64) as i32;
-            draw::rect(&bs, (120, 120, 150), Rect::new(w - 10, sb_y, 6, sb_h), 0, 3);
-        }
-        let ht = if self._ach_detail_code.is_none() { "ESC: Zurück" } else { "Klick / ESC: Schließen" };
-        let hs = sf.render(ht, true, (120, 120, 140));
-        bs.blit(&hs, (w / 2 - hs.get_width() / 2, h - 22));
-        if let Some(c) = self._ach_detail_code.clone() { if ach_defined(&c) { self._draw_ach_detail_popup(&c); } }
-        self.draw_achievement_popups(&bs);
-        self.flip();
-        back
-    }
-
-    pub fn _draw_ach_detail_popup(&mut self, code: &str) {
-        let dark = self.is_dark_mode();
-        let unlocked = self.achievements.gb(code, false);
-        let tt = self.get_achievement_name(code);
-        let desc = self.get_achievement_description(code);
-        let coins = ach_coins(code);
-        let bs = self.base_surface.clone();
-        let (pw, ph) = (360, 160);
-        let px = self.WIDTH / 2 - pw / 2;
-        let py = self.HEIGHT / 2 - ph / 2;
-        let ov = Surface::new_alpha(self.WIDTH, self.HEIGHT);
-        ov.fill((0, 0, 0, 140));
-        bs.blit(&ov, (0, 0));
-        draw::rect(&bs, if dark { (25, 20, 48) } else { (245, 245, 255) }, Rect::new(px, py, pw, ph), 0, 14);
-        let gv = (180.0 + 55.0 * (now_secs() * 4.0).sin()) as i32;
-        draw::rect(&bs, if unlocked { (gv, (gv as f64 * 0.85) as i32, 40) } else { (80, 80, 110) }, Rect::new(px, py, pw, ph), 2, 14);
-        let sf = self.small_font.clone();
-        let st = sf.render(if unlocked { "✔ Freigeschaltet" } else { "Gesperrt" }, true, if unlocked { (80, 220, 120) } else { (160, 100, 100) });
-        bs.blit(&st, (px + pw / 2 - st.get_width() / 2, py + 10));
-        let ts = self.menu_font.render(&tt, true, self.get_text_color());
-        bs.blit(&ts, (px + pw / 2 - ts.get_width() / 2, py + 34));
-        if !desc.is_empty() {
-            let mut lines = vec![];
-            let mut line = String::new();
-            for wd in desc.split_whitespace() {
-                let test = format!("{} {}", line, wd).trim().to_string();
-                if sf.size(&test).0 <= pw - 30 { line = test; } else { lines.push(line.clone()); line = wd.to_string(); }
-            }
-            if !line.is_empty() { lines.push(line); }
-            let dc = if dark { (180, 180, 200) } else { (80, 80, 100) };
-            for (i, l) in lines.iter().take(3).enumerate() {
-                let ls = sf.render(l, true, dc);
-                bs.blit(&ls, (px + pw / 2 - ls.get_width() / 2, py + 80 + i as i32 * 20));
-            }
-        }
-        if coins > 0 {
-            let cs = sf.render(&format!("Belohnung: +{} Coins", coins), true, if unlocked { (255, 210, 50) } else { (120, 100, 40) });
-            bs.blit(&cs, (px + pw / 2 - cs.get_width() / 2, py + ph - 28));
         }
     }
 
@@ -434,7 +215,7 @@ impl G {
         self.fill_bg(true);
         let bs = self.base_surface.clone();
         let w = self.WIDTH;
-        self.draw_screen_title(&bs, "Experimental", 60);
+        self.draw_screen_title(&bs, &self.tde("Experimentell", "Experimental"), 60);
         let r = Rect::new(w / 2 - 180, 180, 360, 48);
         let hv = r.collidepoint(mp) || self.nav_is_focused("experimental_menu", 0, 1);
         self.draw_ui_button(&bs, r, &self.get_text("back"), BtnOpts { font: Some(self.menu_font.clone()), hovered: hv, ..Default::default() });

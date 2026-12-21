@@ -198,6 +198,7 @@ impl G {
             self.save_recording(&r, false);
             if res.new_best { self.save_daily_recording(&date, &r); self.submit_daily_run(&date, &r); }
         }
+        self.check_achievements(&super::achievements::Round { score, seconds: round_duration as i64, ..self._ach_round });
         self.daily_result = Some(res.clone());
         self.fixed_field = None;
         self.stop_music();

@@ -312,8 +312,19 @@ impl G {
     pub fn shake(&mut self, px: f64) { if self.effects_on() { self._shake = self._shake.max(px); } }
 
     /// Kurzer Text je nach Sprache (für neue Optionen der Rust-Version)
+    /// Русский, Türkçe und Schwiizerdütsch stehen in data.json unter `inline_texts` ("de|en" -> [ru, tr, ch]).
     pub fn tde(&self, de: &str, en: &str) -> String {
-        if ["Deutsch", "Schwiizerdütsch"].contains(&self.lang().as_str()) { de.into() } else { en.into() }
+        let lang = self.lang();
+        let idx = match lang.as_str() { "Deutsch" => return de.into(), "Русский" => 0, "Türkçe" => 1, "Schwiizerdütsch" => 2, _ => return en.into() };
+        match crate::data::d("inline_texts").get(format!("{de}|{en}")).and_then(|v| v.get(idx)).and_then(|v| v.as_str()) {
+            Some(t) => t.into(),
+            None => if idx == 2 { de.into() } else { en.into() },
+        }
+    }
+    /// Kurze Meldung in der Sprache des Spielers
+    pub fn overlay_tde(&mut self, de: &str, en: &str, color: (i32, i32, i32), secs: f64, pos: Option<(i32, i32)>) {
+        let t = self.tde(de, en);
+        self.push_overlay(&t, color, secs, pos);
     }
 
     fn _handle_window_events(&mut self, ev: &[Event]) {
@@ -410,7 +421,8 @@ impl G {
     pub fn claim_daily_reward(&mut self) -> bool {
         let (can, message) = self.can_claim_daily_reward();
         if !can {
-            self.push_overlay(&format!("Daily Reward: {}", message), (200, 100, 100), 2.0, None);
+            let t = format!("{}: {}", self.get_text("daily_rewards"), message);
+            self.push_overlay(&t, (200, 100, 100), 2.0, None);
             return false;
         }
         let (coins, rs) = self.calculate_daily_reward();
@@ -423,7 +435,8 @@ impl G {
         self.save_section("stats", None);
         let rarity = rs.gs("rarity", "Normal");
         let color = match rarity.as_str() { "Normal" => (100, 100, 100), "Rare" => (80, 150, 255), "Epic" => (180, 80, 255), _ => GOLD };
-        self.push_overlay(&format!("Daily Reward: +{} Coins! [{}]", coins, rarity), color, 3.0, None);
+        let t = format!("{}: +{} {} [{}]", self.get_text("daily_rewards"), coins, self.get_text("coins"), rarity);
+        self.push_overlay(&t, color, 3.0, None);
         true
     }
 

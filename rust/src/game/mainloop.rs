@@ -54,6 +54,12 @@ impl G {
             g._debug_log_write(&l);
         }
 
+        // Vor allem anderen: der alte Spielstand bleibt einmalig als Kopie liegen
+        match backup_before_first_start(&g._DATA_DIR) {
+            Ok(true) => println!("[SPIELSTAND] Sicherung angelegt: {}", g._DATA_DIR.join(BACKUP_DIR).display()),
+            Ok(false) => {}
+            Err(e) => println!("[SPIELSTAND] Sicherung fehlgeschlagen: {e}"),
+        }
         // Spielstand laden (Python 2195-2205)
         g.stats = obj_of(&g.load_section("stats", g.default_stats()));
         g.achievements = obj_of(&g.load_section("achievements", json!({})));
@@ -476,7 +482,7 @@ impl G {
                 { let fps = self.target_fps(); clock.tick(fps); }
             } else if self.in_more_menu {
                 let (sx, sy, gap) = (self.WIDTH / 2 - 180, 128, 54);
-                let actions: Vec<&str> = if self._check_admin_keyfile() { vec!["admin", "classic", "help", "redeem_code", "replays", "mods", "back"] } else { vec!["classic", "help", "redeem_code", "replays", "mods", "back"] };
+                let actions: Vec<&str> = self.more_menu_buttons().iter().map(|b| b.2).collect();
                 let rects: Vec<Rect> = (0..actions.len()).map(|i| Rect::new(sx, sy + i as i32 * gap, 360, 48)).collect();
                 for ev in self.event_get() {
                     let mut act: Option<&str> = None;
@@ -501,8 +507,9 @@ impl G {
                             "admin" => self.set_more_to_admin(),
                             "classic" => self.open_classic_game(),
                             "help" => { self.in_more_menu = false; self.open_tutorial_popup(true); }
-                            "redeem_code" => self.open_redeem_code_from_more(),
+                            "redeem" => self.open_redeem_code_from_more(),
                             "replays" => self.run_replays_menu(),
+                            "achievements" => self.open_achievements(),
                             "mods" => { self.in_more_menu = false; self.in_mods_menu = true; }
                             _ => self.back_to_main_from_more(),
                         }
@@ -796,50 +803,6 @@ impl G {
             }
         }
     }
-
-    fn _achievements_events(&mut self) {
-        for ev in self.event_get() {
-            match ev {
-                Event::Quit => self.quit(),
-                Event::KeyDown { key, .. } => {
-                    if key == K_m || self.is_back_key(key) {
-                        if self._ach_detail_code.is_some() { self._ach_detail_code = None; }
-                        else { self.in_achievements_screen = false; self.in_more_menu = true; }
-                    } else if self._ach_detail_code.is_some() {
-                        if self.is_nav_confirm(key) { self._ach_detail_code = None; }
-                    } else {
-                        let (ft, fb) = (75 + 18, self.HEIGHT - 45);
-                        let mut nr: Vec<Rect> = self._ach_row_rects.iter().map(|(r, _)| *r).collect();
-                        nr.push(Rect::new(self.WIDTH - 120, 15, 100, 35));
-                        let n_rows = self._ach_row_rects.len();
-                        if let Some(dd) = self.nav_direction(key) {
-                            let cur = self.nav_get_focus("achievements", nr.len());
-                            let ni = nav_move(&nr, cur, dd);
-                            if ni != cur {
-                                self.nav_set_focus("achievements", ni);
-                                if let Some(n) = ni.filter(|n| *n < n_rows) { self._ach_scroll = 0.max(self._ach_scroll + nav_reveal_delta(nr[n], ft, fb)); }
-                            }
-                        } else if self.is_nav_confirm(key) {
-                            match self.nav_get_focus("achievements", nr.len()) {
-                                Some(i) if i < n_rows => { self.play_sound(Snd::MenuClick); self._ach_detail_code = Some(self._ach_row_rects[i].1.clone()); }
-                                Some(i) if i == n_rows => { self.play_sound(Snd::ClickBack); self.in_achievements_screen = false; self.in_more_menu = true; }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-                Event::MouseWheel { y, .. } => { if self._ach_detail_code.is_none() { self._ach_scroll = 0.max(self._ach_scroll - y * 30); } }
-                Event::MouseButtonDown { .. } => {
-                    let mp = self.get_mouse_pos_logical();
-                    if self._ach_detail_code.is_some() { self._ach_detail_code = None; }
-                    else if Rect::new(self.WIDTH - 120, 15, 100, 35).collidepoint(mp) { self.play_sound(Snd::ClickBack); self.in_achievements_screen = false; self.in_more_menu = true; }
-                    else if let Some((_, code)) = self._ach_row_rects.iter().find(|(r, _)| r.collidepoint(mp)).cloned() { self.play_sound(Snd::MenuClick); self._ach_detail_code = Some(code); }
-                }
-                _ => {}
-            }
-        }
-    }
-
 
     fn _controls_events(&mut self) {
         let (key_rects, add_rects, reset, back, tab_rects) = self.draw_controls_menu();
