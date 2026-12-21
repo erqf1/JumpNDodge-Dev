@@ -351,13 +351,21 @@ pub fn default_settings() -> Value {
 
 /// Letzte Version, zu der man mit der Sicherung zurück kann
 pub const BACKUP_DIR: &str = "backup-5.13.1";
+/// Abschnitt im Spielstand mit der Version, die ihn zuletzt geschrieben hat (ab 5.14)
+pub const VERSION_KEY: &str = "_last_version";
+
+pub fn save_is_new(file: &Path) -> bool {
+    crypto::load_encrypted_json_ro(file).is_some_and(|v| v.get(VERSION_KEY).is_some())
+}
 
 /// Einmalige Sicherung des Spielstands, bevor diese Version zum ersten Mal etwas schreibt.
 /// Gibt es sie schon (oder noch gar keinen Spielstand), passiert nichts - sie wird nie überschrieben.
+/// `already_new`: der Spielstand stammt schon von dieser Version oder einer neueren (`VERSION_KEY`).
 /// Rückgabe: true = jetzt angelegt.
-pub fn backup_before_first_start(data: &Path) -> std::io::Result<bool> {
+pub fn backup_before_first_start(data: &Path, already_new: impl Fn(&Path) -> bool) -> std::io::Result<bool> {
     let dir = data.join(BACKUP_DIR);
-    if dir.exists() || !data.join("gameplay.json").is_file() { return Ok(false); }
+    let save = data.join("gameplay.json");
+    if dir.exists() || !save.is_file() || already_new(&save) { return Ok(false); }
     // Erst vollständig in einen Zwischenordner, damit nie eine halbe Sicherung als fertig gilt
     let tmp = data.join(format!("{BACKUP_DIR}.tmp"));
     if tmp.exists() { std::fs::remove_dir_all(&tmp)?; }
@@ -438,15 +446,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("mods")).unwrap();
         // neuer Spieler: nichts zu sichern
-        assert!(!backup_before_first_start(&data).unwrap());
+        let old = |_: &Path| false;
+        assert!(!backup_before_first_start(&data, old).unwrap());
         assert!(!data.join(BACKUP_DIR).exists());
         std::fs::write(data.join("gameplay.json"), "alt").unwrap();
         std::fs::write(data.join("mods/modded_data.json"), "mod").unwrap();
         std::fs::create_dir_all(data.join(format!("{BACKUP_DIR}.tmp"))).unwrap(); // abgebrochener Versuch
-        assert!(backup_before_first_start(&data).unwrap());
+        // Spielstand, der erst mit der neuen Version entstanden ist
+        assert!(!backup_before_first_start(&data, |_| true).unwrap());
+        assert!(backup_before_first_start(&data, old).unwrap());
         // spätere Starts lassen die Sicherung in Ruhe
         std::fs::write(data.join("gameplay.json"), "neu").unwrap();
-        assert!(!backup_before_first_start(&data).unwrap());
+        assert!(!backup_before_first_start(&data, old).unwrap());
         let b = data.join(BACKUP_DIR);
         assert_eq!(std::fs::read_to_string(b.join("gameplay.json")).unwrap(), "alt");
         assert_eq!(std::fs::read_to_string(b.join("mods/modded_data.json")).unwrap(), "mod");

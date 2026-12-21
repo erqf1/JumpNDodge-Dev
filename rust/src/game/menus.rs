@@ -383,7 +383,7 @@ impl G {
         draw::rect(&bs, if c_f { (255, 255, 255) } else { c_brd }, cr, 3, 12);
         let cl = mf.render("Custom", true, c_tc);
         bs.blit(&cl, (cr.centerx() - cl.get_width() / 2, cr.top() + 8));
-        let cs = sf.render(&self.tde("Regler & Modifier", "Sliders & modifiers"), true, c_tc);
+        let cs = sf.render_fit(&self.tde("Regler & Modifier", "Sliders & modifiers"), cr.w - 14, c_tc);
         bs.blit(&cs, (cr.centerx() - cs.get_width() / 2, cr.bottom() - 22));
 
         let ply = cr.bottom() + 20;
@@ -527,7 +527,7 @@ impl G {
                 draw::rect(&bs, col, Rect::new(card_x, cy, 7, card_h), 0, 4);
                 let sel_tc = if !bright { (210, 210, 210) } else { super::ui_c::readable(col, dark) };
                 let nc = if sel { sel_tc } else { self.get_text_color() };
-                let ns = mf.render(&self.get_difficulty_name(diff), true, nc);
+                let ns = mf.render_fit(&self.get_difficulty_name(diff), 150, nc);
                 bs.blit(&ns, (card_x + 18, cy + card_h / 2 - ns.get_height() / 2));
                 let badge = if sel {
                     sf.render(&self.get_text("selected_badge"), true, if dark { sel_tc } else { (0, 110, 190) })

@@ -1026,7 +1026,7 @@ impl G {
         let off = self.mp_official();
         let card = Rect::new(cx, 112, 600, 74);
         self.draw_panel(&bs, card, 12, (100, 160, 220), 2);
-        self.mp_text(&bs, &mf, &self.tde("Offizieller Server", "Official server"), tc, card.x + 16, card.y + 8, false);
+        bs.blit(&mf.render_fit(&self.tde("Offizieller Server", "Official server"), card.w - 312 - 28, tc), (card.x + 16, card.y + 8));
         // Platz bis zum Schnell-spielen-Knopf; passt die Raumzahl nicht hin, fällt sie weg
         let (mut st, sc) = self.mp_status_line(mp.infos.get(&off), true);
         if sf.size(&st).0 > card.w - 312 - 36 - 12 { st = self.mp_status_line(mp.infos.get(&off), false).0; }

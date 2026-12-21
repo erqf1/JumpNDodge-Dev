@@ -47,7 +47,7 @@ impl G {
                 hover_border_width: Some(3), ..Default::default()
             });
             if self._server_reachable == Some(false) {
-                let off = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
+                let off = self.small_font.render_fit(&self.get_text("offline_hint"), 450, super::daily_challenge::muted_color(self.is_dark_mode()));
                 bs.blit(&off, (cx - off.get_width() / 2, btn_y + 58));
             }
             self.draw_achievement_popups(&bs);
@@ -114,11 +114,11 @@ impl G {
                 bs.blit(&l1, (cx - l1.get_width() / 2, h / 2 - 52));
                 bs.blit(&l2, (cx - l2.get_width() / 2, h / 2 - 20));
             } else {
-                let l = self.menu_font.render(&format!("{}:  {}", self.get_text("table_highscore"), new_hs), true, (180, 180, 210));
+                let l = self.menu_font.render(&format!("{}:  {}", self.get_text("table_highscore"), new_hs), true, super::daily_challenge::muted_color(self.is_dark_mode()));
                 bs.blit(&l, (cx - l.get_width() / 2, h / 2 - 44));
             }
             if self.daily_result.is_none() {
-                let gs = self.small_font.render(&format!("+{} {}", coins_gained, self.get_text("coins")), true, GOLD);
+                let gs = self.small_font.render(&format!("+{} {}", coins_gained, self.get_text("coins")), true, super::ui_c::readable(GOLD, self.is_dark_mode()));
                 bs.blit(&gs, (cx - gs.get_width() / 2, h / 2 + 20));
             }
             let btn_y = h / 2 + 60;
@@ -143,7 +143,7 @@ impl G {
             let rs = self.small_font.render(&format!("R: {}   ·   M: {}", self.get_text("retry"), self.get_text("back")), true, (130, 130, 150));
             bs.blit(&rs, (cx - rs.get_width() / 2, btn_y + 102));
             if self._server_reachable == Some(false) {
-                let off = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
+                let off = self.small_font.render_fit(&self.get_text("offline_hint"), 450, super::daily_challenge::muted_color(self.is_dark_mode()));
                 bs.blit(&off, (cx - off.get_width() / 2, btn_y + 102 + rs.get_height() + 6));
             }
             self.draw_achievement_popups(&bs);

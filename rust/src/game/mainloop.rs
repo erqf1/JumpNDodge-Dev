@@ -55,7 +55,7 @@ impl G {
         }
 
         // Vor allem anderen: der alte Spielstand bleibt einmalig als Kopie liegen
-        match backup_before_first_start(&g._DATA_DIR) {
+        match backup_before_first_start(&g._DATA_DIR, save_is_new) {
             Ok(true) => println!("[SPIELSTAND] Sicherung angelegt: {}", g._DATA_DIR.join(BACKUP_DIR).display()),
             Ok(false) => {}
             Err(e) => println!("[SPIELSTAND] Sicherung fehlgeschlagen: {e}"),
@@ -77,6 +77,7 @@ impl G {
         g.powers_state = obj_of(&g.load_section("powers", json!({"owned": [], "equipped": []})));
         g.cosmetics_state = obj_of(&g.load_section("cosmetics", default_cosmetics()));
         g.sale_state = obj_of(&g.load_section("sale", json!({"date": "", "items": {}})));
+        g._gamedata_cache.insert(VERSION_KEY.into(), json!(env!("CARGO_PKG_VERSION")));
         g._live_sections_ready = true;
 
         g.set_display_mode();
@@ -993,6 +994,8 @@ impl G {
                         self.display.event_post(Event::MouseButtonUp { button: 1, pos: (px, py) });
                     }
                 }
+                // wie ein Klick auf das X des Fensters
+                "close" => { println!("[TEST] Fenster zu (Frame {})", fc); self.display.event_post(Event::Quit); }
                 "quit" => { println!("[TEST] Ende bei Frame {}", fc); crate::crypto::flush_saves(); std::process::exit(0); }
                 _ => {}
             }
@@ -1003,7 +1006,7 @@ impl G {
 fn test_key(name: &str) -> i32 {
     match name {
         "return" | "enter" => K_RETURN, "escape" | "esc" => K_ESCAPE, "up" => K_UP, "down" => K_DOWN,
-        "left" => K_LEFT, "right" => K_RIGHT, "space" => K_SPACE, "tab" => K_TAB, "backspace" => K_BACKSPACE,
+        "left" => K_LEFT, "right" => K_RIGHT, "space" => K_SPACE, "tab" => K_TAB, "pagedown" => K_PAGEDOWN, "backspace" => K_BACKSPACE,
         s if s.chars().count() == 1 => s.chars().next().unwrap() as i32,
         _ => 0,
     }

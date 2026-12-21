@@ -159,9 +159,10 @@ impl G {
         self.fill_bg(true);
         let bs = self.base_surface.clone();
         let (w, h) = (self.WIDTH, self.HEIGHT);
-        self.draw_screen_title(&bs, &self.get_text("daily_rewards"), 70);
-        self.draw_coin_display(&bs);
-        let mp_ = Rect::new(50, 120, w - 100, h - 200);
+        let top = super::daily_challenge::card_layout(w).card.y - 14;
+        self.draw_screen_title(&bs, &self.get_text("daily_rewards"), top - 50);
+        if top >= 120 { self.draw_coin_display(&bs); }
+        let mp_ = Rect::new(50, top, w - 100, h - top - 80);
         self.draw_panel(&bs, mp_, 16, (60, 80, 140), 3);
         let mf = self.menu_font.clone();
         let sf = self.small_font.clone();

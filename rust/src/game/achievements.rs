@@ -247,7 +247,7 @@ impl G {
         let bs = self.base_surface.clone();
         let (w, area, back) = (self.WIDTH, self.ach_area(), self.ach_back_rect());
         self.draw_screen_title(&bs, &self.get_text("achievements"), 12);
-        self.draw_coin_display(&bs);
+        if w >= 700 { self.draw_coin_display(&bs); }
         let have = all_codes().filter(|c| self.achievements.gb(c, false)).count();
         let ps = self.small_font.render(&py_format(&self.get_text("ach_progress"), &[&have.to_string(), &all_codes().count().to_string()]), true, muted_color(self.is_dark_mode()));
         bs.blit(&ps, (w / 2 - ps.get_width() / 2, 72));

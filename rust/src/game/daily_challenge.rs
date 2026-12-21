@@ -110,8 +110,8 @@ pub fn card_layout(w: i32) -> CardLayout {
         let board = Rect::new(play.x, play.bottom() + 14, bw, 42);
         CardLayout { card, play, board, text_w: play.x - card.x - 32 }
     } else {
-        // schmales Fenster: Knöpfe nebeneinander unter dem Text
-        let card = Rect::new(card.x, card.y, card.w, 178);
+        // schmales Fenster: Knöpfe nebeneinander unter dem Text, alles etwas höher (dafür ohne Coin-Anzeige)
+        let card = Rect::new(card.x, card.y - 48, card.w, 178);
         let bw = (card.w - 42) / 2;
         let play = Rect::new(card.x + 16, card.bottom() - 56, bw, 40);
         let board = Rect::new(play.right() + 10, play.y, bw, 40);
@@ -278,7 +278,7 @@ impl G {
         let mid = |s: Surface, y: i32| bs.blit(&s, (cx - s.get_width() / 2, y));
         let t = if dr.new_best { format!("{}: {}", self.get_text("daily_challenge_new_best"), dr.best) } else { format!("{}: {}", self.get_text("daily_challenge_best"), dr.best) };
         mid(mf.render_fit(&t, 440, vc), y - 56);
-        let mut t = format!("+{} Coins", coins);
+        let mut t = format!("+{} {}", coins, self.get_text("coins"));
         if dr.bonus > 0 { t = format!("{}  ({} +{})", t, self.get_text("daily_challenge_bonus"), dr.bonus); }
         mid(sf.render_fit(&t, 440, if dark { GOLD } else { (128, 98, 0) }), y - 20);
         let t = if !dr.counted { py_format(&self.get_text("daily_challenge_too_few"), &[&MIN_SCORE.to_string()]) }

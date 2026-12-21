@@ -252,6 +252,16 @@ impl G {
                     self.save_section("stats", None);
                 }
             }
+            "test_mode" if cfg!(debug_assertions) => {
+                let m = args.first().copied().unwrap_or("standard");
+                self.current_game_mode = m.into();
+                self.klassik_mode = m == "klassik";
+                self.settings.insert("game_mode".into(), json!(m));
+                let mut per = self.settings.gobj("difficulty_per_mode");
+                per.insert(m.into(), json!(DIFFICULTIES[self.difficulty_index]));
+                self.settings.insert("difficulty_per_mode".into(), serde_json::Value::Object(per));
+                self.save_section("settings", None);
+            }
             "test_ach" if cfg!(debug_assertions) => { self.check_achievements(&Default::default()); }
             "add_coins" => {
                 let n = parse_int(args, 0, 100);
@@ -437,6 +447,9 @@ impl G {
                 println!("[DEV] Aktive Screen-Flags: {}", py_list(&active));
                 println!("[DEV] mode='{}'  language='{}'  difficulty='{}'  coins={}", self.current_game_mode,
                     self.languages[self.language_index], DIFFICULTIES[self.difficulty_index], self.stats.gi("coins", 0));
+                // eine Zeile zum Vergleichen (tests/daily_e2e.sh), z.B.: run state vorher
+                println!("[AUSWAHL] {} {} klassik={} {} herausforderung={} runde={}", args.first().unwrap_or(&"-"), self.current_game_mode, self.klassik_mode,
+                    DIFFICULTIES[self.difficulty_index], self.daily_challenge_active, self.game_running);
             }
             "debug_mode" => {
                 let on = args.first().map(|a| a.to_lowercase() != "off").unwrap_or(true);

@@ -591,7 +591,7 @@ impl G {
         self.draw_screen_title(&bs, &self.get_text("profile_hub_title"), 20);
         self.draw_coin_display(&bs);
         if self._server_reachable == Some(false) {
-            let o = self.small_font.render(&self.get_text("offline_hint"), true, (210, 150, 70));
+            let o = self.small_font.render(&self.get_text("offline_hint"), true, super::daily_challenge::muted_color(self.is_dark_mode()));
             bs.blit(&o, (w / 2 - o.get_width() / 2, 60));
         }
         let size = 50;
