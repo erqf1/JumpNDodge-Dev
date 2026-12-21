@@ -231,6 +231,14 @@ impl G {
                 self._dev_goto("game_running", Some("{'current_game_mode': 'custom'}")); self.current_game_mode = "custom".into();
             }
             "game2p" => { self._dev_goto("game_running", Some("{'current_game_mode': '2player'}")); self.current_game_mode = "2player".into(); }
+            // Tägliche Herausforderung direkt starten (5.14); `run daily_date 2026-12-24` legt einen anderen Tag fest
+            "daily" => { self._dev_goto("in_daily_rewards", None); self.start_daily_challenge(); }
+            "daily_date" => {
+                let dt = args.first().copied().unwrap_or("").trim().to_string();
+                self.daily_date = dt.clone();
+                let (d, seed) = super::daily_challenge::spec_for(&dt);
+                println!("[DEV] Tag {} -> {} (Startwert {:x})", dt, d, seed);
+            }
             "add_coins" => {
                 let n = parse_int(args, 0, 100);
                 let c = self.stats.gi("coins", 0) + n;

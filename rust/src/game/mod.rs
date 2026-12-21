@@ -4,6 +4,7 @@
 pub mod core;
 pub mod cosmetic_shop;
 pub mod cosmetics_inv;
+pub mod daily_challenge;
 pub mod gameplay;
 pub mod gameplay2p;
 pub mod gameover;

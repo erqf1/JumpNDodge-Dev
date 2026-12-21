@@ -227,6 +227,11 @@ pub struct G {
     pub in_settings_sound_menu: bool,
     pub in_help: bool,
     pub in_daily_rewards: bool,
+    /// Tägliche Herausforderung läuft (5.14): Tag, alte Auswahl (Schwierigkeit, Modus, Klassik), letztes Ergebnis
+    pub daily_challenge_active: bool,
+    pub daily_date: String,
+    pub daily_prev: Option<(usize, String, bool)>,
+    pub daily_result: Option<super::daily_challenge::DailyResult>,
     pub in_cosmetic_shop: bool,
     pub in_cosmetic_inventory: bool,
     pub help_scroll: i32,

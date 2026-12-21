@@ -150,13 +150,19 @@ impl G {
         self.draw_panel(&bs, mp_, 16, (60, 80, 140), 3);
         let mf = self.menu_font.clone();
         let sf = self.small_font.clone();
-        let mut y = 150;
         let (can, msg) = self.can_claim_daily_reward();
+        let n = if can { 3 } else { 2 };
+        // Tägliche Herausforderung (5.14) als Karte oben im Panel
+        let dcr = Self::daily_challenge_card_rect(w);
+        let dbtn = self.daily_challenge_btn_rect(w);
+        let dhv = dbtn.collidepoint(mp) || self.nav_is_focused("daily_rewards", if can { 1 } else { 0 }, n);
+        self.draw_daily_challenge_card(&bs, dcr, dhv);
+        let mut y = dcr.bottom() + 18;
         if can {
             bs.blit(&mf.render(&self.get_text("daily_reward_available"), true, (0, 150, 0)), (70, y));
             y += 50;
             let cr = Rect::new(w / 2 - 100, y, 200, 50);
-            let hv = cr.collidepoint(mp) || self.nav_is_focused("daily_rewards", 0, 2);
+            let hv = cr.collidepoint(mp) || self.nav_is_focused("daily_rewards", 0, n);
             self.draw_ui_button(&bs, cr, &self.get_text("claim_reward"), BtnOpts { font: Some(mf.clone()), hovered: hv, base_color: Some((0, 180, 0)), hover_color: Some((0, 210, 40)),
                 text_color: Some((255, 255, 255)), border_color: Some((0, 120, 0)), hover_border_color: Some((150, 255, 170)), hover_border_width: Some(3), ..Default::default() });
             y += 80;
@@ -189,10 +195,18 @@ impl G {
             }
         }
         let br = Rect::new(w - 180, h - 60, 150, 40);
-        let bi = if can { 1 } else { 0 };
-        let hv = br.collidepoint(mp) || self.nav_is_focused("daily_rewards", bi, bi + 1);
+        let bi = n - 1;
+        let hv = br.collidepoint(mp) || self.nav_is_focused("daily_rewards", bi, n);
         self.draw_ui_button(&bs, br, &self.get_text("back"), BtnOpts { font: Some(sf.clone()), hovered: hv, radius: Some(10), ..Default::default() });
         self.flip();
+    }
+
+    /// Lage der Herausforderungs-Karte und ihres Knopfs (Zeichnen und Klicks nutzen dieselben Werte)
+    pub fn daily_challenge_card_rect(w: i32) -> Rect { Rect::new(70, 136, w - 140, 128) }
+    pub fn daily_challenge_btn_rect(&self, w: i32) -> Rect {
+        let r = Self::daily_challenge_card_rect(w);
+        let bw = 240.min(r.w / 2 - 20).max(170);
+        Rect::new(r.right() - bw - 16, r.y + (r.h - 48) / 2, bw, 48)
     }
 
     pub fn _load_help_texts(&mut self) {

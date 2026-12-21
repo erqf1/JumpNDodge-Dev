@@ -116,7 +116,15 @@ impl G {
             }
             let gs = self.small_font.render(&format!("+{} Coins", coins_gained), true, GOLD);
             bs.blit(&gs, (cx - gs.get_width() / 2, h / 2 + 20));
-            let btn_y = h / 2 + 60;
+            if let Some(dr) = self.daily_result.clone() {
+                // Tägliche Herausforderung: Tagesbestwert und Bonus
+                let mut t = format!("{}: {}", self.get_text("daily_challenge_best"), dr.best);
+                if dr.new_best { t.push_str("  ★"); }
+                if dr.bonus > 0 { t.push_str(&format!("   ·   {} +{}", self.get_text("daily_challenge_bonus"), dr.bonus)); }
+                let ds = self.small_font.render(&t, true, (175, 150, 255));
+                bs.blit(&ds, (cx - ds.get_width() / 2, h / 2 + 40));
+            }
+            let btn_y = h / 2 + if self.daily_result.is_some() { 70 } else { 60 };
             let retry_rect = Rect::new(cx - 215, btn_y, 195, 46);
             let menu_rect = Rect::new(cx + 20, btn_y, 195, 46);
             let rects = [retry_rect, menu_rect];

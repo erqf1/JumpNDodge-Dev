@@ -596,11 +596,13 @@ impl G {
                 { let fps = self.target_fps(); clock.tick(fps); }
             } else if self.in_daily_rewards {
                 let (can_claim, _) = self.can_claim_daily_reward();
-                let claim = Rect::new(self.WIDTH / 2 - 100, 200, 200, 50);
+                let claim = Rect::new(self.WIDTH / 2 - 100, G::daily_challenge_card_rect(self.WIDTH).bottom() + 18 + 50, 200, 50);
+                let daily = self.daily_challenge_btn_rect(self.WIDTH);
                 let back = Rect::new(self.WIDTH - 180, self.HEIGHT - 60, 150, 40);
                 let mut rects = vec![];
                 let mut acts = vec![];
                 if can_claim { rects.push(claim); acts.push("claim"); }
+                rects.push(daily); acts.push("daily");
                 rects.push(back); acts.push("back");
                 for ev in self.event_get() {
                     let mut a: Option<&str> = None;
@@ -617,12 +619,15 @@ impl G {
                         }
                         Event::MouseButtonDown { .. } => {
                             let mp = self.get_mouse_pos_logical();
-                            if can_claim && claim.collidepoint(mp) { a = Some("claim"); } else if back.collidepoint(mp) { a = Some("back"); }
+                            if can_claim && claim.collidepoint(mp) { a = Some("claim"); }
+                            else if daily.collidepoint(mp) { a = Some("daily"); }
+                            else if back.collidepoint(mp) { a = Some("back"); }
                         }
                         _ => {}
                     }
                     match a {
                         Some("claim") => { self.play_sound(Snd::Click); self.claim_daily_reward_from_menu(); }
+                        Some("daily") => { self.start_daily_challenge(); }
                         Some("back") => { self.play_sound(Snd::ClickBack); self.back_to_main_from_daily_rewards(); }
                         _ => {}
                     }

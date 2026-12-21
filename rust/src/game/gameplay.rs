@@ -198,6 +198,8 @@ impl G {
             let req = if difficulty == "Schwer" { 15.0 } else { 10.0 };
             if round_duration >= req { gained += 3; }
         }
+        // Tägliche Herausforderung: Tagesbestwert, Serie, einmal am Tag Bonus-Münzen (nicht in Mod-Runden)
+        if self.daily_challenge_active && !self._round_modded { gained += self.finish_daily_run(score); }
         let round_seconds = round_duration as i64;
         if self._round_modded {
             // Mod-Runde: eigene Statistik/Highscores, keine echten Coins, nicht online (wie in Python)
@@ -221,6 +223,7 @@ impl G {
             if let Some(mut r) = self._last_recording.take() { r.score = score; self.save_recording(&r, false); }
             self.stop_music();
             self.show_game_over(score, gained, old, new_record, round_seconds);
+            if !self.game_running { self.end_daily_challenge(); }
             return;
         }
         let s = &mut self.stats;
@@ -263,10 +266,12 @@ impl G {
         self.save_section("best_times", None);
         self.stop_music();
         self.show_game_over(score, gained, old, new_record, round_seconds);
+        if !self.game_running { self.end_daily_challenge(); }
     }
 
     pub fn run_game(&mut self) {
         let mut clock = Clock::new();
+        self.daily_round_start();
         let mod_mode = if self.current_game_mode == "mod" { self._mod_mode.clone() } else { None };
         let (difficulty, mut speed, mut min_delay, mut max_delay): (String, f64, i64, i64) = if let Some(m) = &mod_mode {
             (format!("Mod: {}", m.name), m.speed, m.min_delay, m.max_delay)
@@ -303,9 +308,11 @@ impl G {
         let mut top_obstacles: Vec<Obstacle> = vec![];
         let mut powerups: Vec<Obstacle> = vec![];
         let mut obstacle_timer = 0i64;
+        let seed_scope = crate::util::SeedScope::enter(); // Tägliche Herausforderung: Hindernis-Zufall aus dem Tag
         let mut obstacle_delay = randint(min_delay, max_delay);
         let mut top_timer = 0i64;
         let mut top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w0) as f64)) as i64;
+        drop(seed_scope);
         let mut score: i64 = 0;
         let mut lives: i64 = (mod_mode.as_ref().map(|m| m.lives).unwrap_or(3) + modm.lives).max(1);
         let mut oneups_collected = 0;
@@ -400,7 +407,7 @@ impl G {
                             round_start += now_secs() - pt;
                             clock.tick(0);
                             acc_ms = 0.0;
-                            if res == "menu" { self.stop_music(); self.game_running = false; self.in_menu = true; return; }
+                            if res == "menu" { self.stop_music(); self.game_running = false; self.in_menu = true; self.end_daily_challenge(); return; }
                             else if res == "restart" { self.stop_music(); return; }
                         } else {
                             let binds = rp.active_bindings();
@@ -549,6 +556,7 @@ impl G {
 
                 if rp.freeze_remaining == 0.0 { obstacle_timer += dt; }
                 if obstacle_timer >= obstacle_delay {
+                    let _seed = crate::util::SeedScope::enter();
                     obstacle_timer = 0;
                     let mult = rp.speed_multiplier();
                     obstacle_delay = if mult > 0.0 { (randint(min_delay, max_delay) as f64 / mult) as i64 } else { 999_999 };
@@ -579,6 +587,7 @@ impl G {
                 if top_active {
                     if rp.freeze_remaining == 0.0 { top_timer += dt; }
                     if top_timer >= top_delay {
+                        let _seed = crate::util::SeedScope::enter();
                         top_timer = 0;
                         top_obstacles.push(self.make_top_obstacle());
                         top_delay = (randint(900, 1600) as f64 * (800.0 / 400.max(w) as f64)) as i64;
