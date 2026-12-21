@@ -122,6 +122,7 @@
       <h4>Fortschritt</h4>
       <a href="#coins">Coins</a>
       <a href="#taeglich">Tägliche Belohnung</a>
+      <a href="#herausforderung">Tägliche Herausforderung</a>
       <a href="#powers">Powers</a>
       <a href="#powershop">Power-Shop</a>
       <a href="#kosmetik">Kosmetik</a>
@@ -420,6 +421,8 @@
       <tr><th>Quelle</th><th>Menge</th></tr>
       <tr><td>Runde auf Schwer bis Hölle</td><td>Punkte ÷ Teiler der <a href="#schwierigkeiten">Schwierigkeit</a>, nur ab 15 s Überleben</td></tr>
       <tr><td><a href="#taeglich">Tägliche Belohnung</a></td><td>50–100 + Bonus</td></tr>
+      <tr><td><a href="#herausforderung">Tägliche Herausforderung</a></td><td>einmal am Tag 25 + Punkte ÷ 10, dazu 5 je Serientag</td></tr>
+      <tr><td><a href="#erfolge">Erfolge</a></td><td>10–500 je Erfolg, einmalig</td></tr>
       <tr><td>Doppelte Power aus dem <a href="#powershop">Power-Shop</a></td><td>+10 zurück</td></tr>
       <tr><td>Power <a href="#powers">Recovery</a></td><td>+3 am Rundenende</td></tr>
       <tr><td><a href="#codes">Codes</a></td><td>je nach Code</td></tr>
@@ -442,6 +445,20 @@
       <li><b>Seltenheit der Belohnung:</b> ohne Bonus „Normal“, mit Bonus „Selten“, ab +20 Bonus „Episch“.</li>
     </ul>
     <p>Der Bildschirm zeigt die letzte Belohnung und die Zeit bis zur nächsten.</p>
+  </section>
+
+  <section id="herausforderung">
+    <h2>Tägliche Herausforderung</h2>
+    <p>Jeden Tag ein Lauf, der <b>für alle gleich</b> ist: gleiche Schwierigkeit (Mittel, Schwer oder Hardcore), gleiche Hindernisse in gleicher Reihenfolge, gleiches Spielfeld (800 × 600, wird auf jede Fenstergröße gebracht). Du findest sie unter <b>Tägliche Belohnungen</b> (Hauptmenü, oben rechts) und kannst sie beliebig oft versuchen.</p>
+    <ul>
+      <li><b>Ohne Hilfen:</b> Powers und Mods wirken in der Herausforderung nicht.</li>
+      <li><b>Serie:</b> Ein Tag zählt ab <b>10 Punkten</b>. Lässt du einen Tag aus, beginnt die Serie neu. Die Karte zeigt die letzten 7 Tage.</li>
+      <li><b>Bonus:</b> Für den ersten gezählten Lauf des Tages gibt es 25 Coins + Punkte ÷ 10 (höchstens +175) + 5 für jeden weiteren Serientag (höchstens +50). Dafür braucht es Internet, weil das Datum von dort kommt. Ohne Verbindung zählen Lauf und Serie trotzdem, den Bonus holst du am selben Tag mit dem nächsten Lauf nach.</li>
+      <li><b>Mitternacht:</b> Ein Lauf zählt für den Tag, an dem er begonnen hat.</li>
+      <li><b>Tages-Rangliste:</b> Mit Online-Profil wird dein bester Lauf eingetragen. <b>Rangliste</b> zeigt die besten 50 von heute und gestern und deinen Platz. Ein Klick auf einen Eintrag spielt den Lauf ab, wenn der Spieler seine Läufe teilt.</li>
+      <li><b>Geister:</b> Dein bester Lauf von heute und der Spieler direkt vor dir laufen halbtransparent mit.</li>
+      <li>Die Herausforderung zählt nicht für deine normalen Highscores. Deine eingestellte Schwierigkeit und dein Modus bleiben, wie sie waren.</li>
+    </ul>
   </section>
 
   <section id="powers">
@@ -557,7 +574,7 @@
 
   <section id="erfolge">
     <h2>Erfolge</h2>
-    <div class="box warn"><b>Hinweis:</b> Erfolge sind in der aktuellen Version vorübergehend deaktiviert und werden mit einem späteren Update wieder freigeschaltet. Die Liste zeigt, was geplant ist; die Belohnung sind Coins.</div>
+    <p>Erfolge gibt es ab 5.14 wieder: unter <b>Mehr → Erfolge</b> oder in der <a href="#statistik">Statistik</a>, mit deinem Stand bis zum nächsten Ziel. Jeder zahlt einmal Coins. Was du früher schon geschafft hast, wird beim ersten Start nachgetragen. Runden mit aktiven <a href="#mods">Mods</a> zählen nicht, der Custom-Modus nur als gespielte Runde.</p>
     <div class="tw"><table class="wt">
       <tr><th>Erfolg</th><th>Bedingung</th><th>Coins</th></tr>
       <tr><td>Erste Runde</td><td>Spiele deine erste Runde.</td><td class="n">10</td></tr>
@@ -565,16 +582,18 @@
       <tr><td>Aufgewärmt · Auf dem Weg · Zenturio</td><td>10 / 50 / 100 Punkte in einer Runde.</td><td class="n">15 / 30 / 60</td></tr>
       <tr><td>Meisterhaft · Unaufhaltbar · Legende · Göttergleich</td><td>200 / 300 / 500 / 1000 Punkte in einer Runde.</td><td class="n">100 / 150 / 200 / 500</td></tr>
       <tr><td>Hardcore · Unmöglich · Albtraum · Hölle · Dynamisch gestartet</td><td>Eine Runde auf dieser Schwierigkeit starten.</td><td class="n">20 / 35 / 50 / 75 / 25</td></tr>
-      <tr><td>Unmöglich-Überlebender</td><td>20 Sekunden auf Unmöglich überleben.</td><td class="n">125</td></tr>
-      <tr><td>Albtraum- / Hölle-Überlebender</td><td>Auf dieser Schwierigkeit überleben.</td><td class="n">200 / 350</td></tr>
+      <tr><td>Hardcore- / Unmöglich-Überlebender</td><td>20 Sekunden auf dieser Schwierigkeit überleben.</td><td class="n">70 / 125</td></tr>
+      <tr><td>Albtraum- / Hölle-Überlebender</td><td>15 Sekunden auf Albtraum / 10 Sekunden auf Hölle überleben.</td><td class="n">200 / 350</td></tr>
       <tr><td>1-UP eingesammelt</td><td>Ein 1-UP einsammeln.</td><td class="n">15</td></tr>
       <tr><td>3× / 10× 1-UP gesamt</td><td>So viele 1-UPs insgesamt.</td><td class="n">35 / 80</td></tr>
       <tr><td>5× 1-UP in einer Runde</td><td>5 1-UPs in einer einzigen Runde.</td><td class="n">60</td></tr>
       <tr><td>100 / 500 / 1000 / 2500 Coins gesammelt</td><td>So viele Coins insgesamt verdienen.</td><td class="n">20 / 50 / 100 / 200</td></tr>
-      <tr><td>Unberührt</td><td>Eine Runde mit mindestens 20 Punkten ohne Schaden beenden.</td><td class="n">150</td></tr>
-      <tr><td>Speed Demon</td><td>Im Dynamisch-Modus den Tempo-Schub erreichen.</td><td class="n">75</td></tr>
+      <tr><td>Unberührt</td><td>20 Punkte holen, bevor dich etwas trifft.</td><td class="n">150</td></tr>
+      <tr><td>Speed Demon</td><td>Auf Dynamisch überleben, bis es schneller wird (5 Sekunden).</td><td class="n">75</td></tr>
       <tr><td>60 Sekunden überlebt</td><td>60 Sekunden in einer Runde überleben.</td><td class="n">100</td></tr>
       <tr><td>Phönix-Wiederbelebung</td><td>Vom Phoenix wiederbelebt werden.</td><td class="n">80</td></tr>
+      <tr><td>Tagesform</td><td>Die <a href="#herausforderung">Tägliche Herausforderung</a> einmal schaffen (ab 10 Punkten).</td><td class="n">20</td></tr>
+      <tr><td>Dranbleiber · Eine ganze Woche · Monatsheld</td><td>Die Herausforderung 3 / 7 / 30 Tage hintereinander schaffen.</td><td class="n">50 / 150 / 500</td></tr>
     </table></div>
   </section>
 
@@ -636,7 +655,7 @@
       <li><b>Größe:</b> höchstens <code>max_rooms</code> Räume gleichzeitig (Standard 16, offizieller Server 32) mit je 8 Plätzen. Insgesamt nimmt der Server bis zu <code>max_rooms</code> × 8 + 64 Verbindungen an (Spieler, Zuschauer, Lobby) – beim offiziellen Server also 320. <code>max_rooms: 0</code> heißt <b>unbegrenzt</b> viele Räume; als Schutz gegen Missbrauch bleibt es dann bei höchstens 10.000 Verbindungen. Im Spiel steht die Grenze im Server-Browser und in der Lobby (z.B. „3/16 Räume“, unbegrenzt „3/∞“). Ist alles voll, meldet das Spiel „Server ist voll“.</li>
       <li><b>Auto-Update:</b> Der Server lädt neue Versionen selbst, prüft sie und startet neu, sobald niemand verbunden ist.</li>
     </ul>
-    <p>Für die Geister und geteilten Replays speichert der Server Replays im Ordner <code>replays/</code> neben der <code>server.json</code> (geteilte 30 Tage, höchstens 5000).</p>
+    <p>Für die Geister und geteilten Replays speichert der Server Replays im Ordner <code>replays/</code> neben der <code>server.json</code> (geteilte 30 Tage, höchstens 5000). Dort liegt auch die Tages-Rangliste in <code>daily/</code> (Listen 35 Tage, Läufe 3 Tage).</p>
     <p>Schritt-für-Schritt-Anleitung: <a href="../server/">Server hosten</a>.</p>
   </section>
 
@@ -644,7 +663,7 @@
     <h2>Replays &amp; Geister</h2>
     <p>Jede Runde wird Schritt für Schritt aufgezeichnet (Spieler, Hindernisse, 1-UPs, Punkte, Leben). Ein Replay sieht deshalb immer genau so aus wie die Runde – unabhängig von Fenstergröße und Bildrate.</p>
     <ul>
-      <li><b>Replay ansehen:</b> nach der Runde im Game Over <b>Replay (V)</b>, oder unter <b>Mehr → Replays</b>: letzte Runde, deine Rekordläufe je Schwierigkeit und die Rekorde deiner Freunde.</li>
+      <li><b>Replay ansehen:</b> nach der Runde im Game Over <b>Replay (V)</b>, oder unter <b>Mehr → Replays</b>: letzte Runde, deine heutige <a href="#herausforderung">Herausforderung</a>, deine Rekordläufe je Schwierigkeit und die Rekorde deiner Freunde.</li>
       <li><b>Steuerung im Replay:</b> Pause, 5 Sekunden vor/zurück, Tempo 1× / 2× / 4×.</li>
       <li><b>Rekord-Geist:</b> Dein bester Lauf der gewählten Schwierigkeit läuft halbtransparent mit der Beschriftung „Rekord“ mit. Kein Geist im Custom- und Klassik-Modus.</li>
       <li><b>Geister von Freunden:</b> Mit Online-Profil wird jeder neue Rekord beim offiziellen Server gespeichert. In deinen Runden laufen die Bestläufe von bis zu <b>3 Freunden</b> (die besten, gleiche Schwierigkeit) mit ihrem Namen mit. Die Liste wird im Hauptmenü geholt (höchstens alle 5 Minuten). Runden mit Mods werden nicht hochgeladen.</li>
@@ -702,9 +721,10 @@ end</code></pre>
       <tr><td>Boden anzeigen</td><td>Bodenlinie ein/aus.</td></tr>
       <tr><td>Sprache</td><td>Deutsch, English, Русский, Türkçe, Schwiizerdütsch.</td></tr>
       <tr><td>Pause bei Fokusverlust</td><td>Pausiert die Runde, wenn du in ein anderes Fenster wechselst.</td></tr>
+      <tr><td>Blitzen reduzieren</td><td>Kein weißes Aufblitzen bei Treffern, und der rote Rand beim letzten Leben pulsiert nicht mehr. Gut bei empfindlichen Augen (aus).</td></tr>
       <tr><td>Rekord-Geist</td><td>Rekordlauf mitlaufen lassen.</td></tr>
       <tr><td>Geister von Freunden</td><td>Bestläufe von Freunden mitlaufen lassen (an).</td></tr>
-      <tr><td>Bestläufe hochladen</td><td>Deine Rekorde für die Geister deiner Freunde hochladen (an).</td></tr>
+      <tr><td>Bestläufe hochladen</td><td>Deine Rekorde für die Geister deiner Freunde hochladen und deinen Lauf in der Tages-Rangliste ansehen lassen (an).</td></tr>
       <tr><td>Sprung vormerken</td><td>Ein Sprung bis 120 ms vor der Landung zählt (an), auch online.</td></tr>
       <tr><td>Steuerung</td><td>Alle Tasten neu belegen, auch für 2 Spieler.</td></tr>
       <tr><td>Sound</td><td>Lautstärke für Musik (Menü/Spiel), Klicks, Treffer, Game Over und weitere Effekte; Musikstück im Spiel. Eingebaut sind <b>sechs eigene Songs</b> (siehe <a href="#musik">Musik</a>), ein Klick spielt 5 Sekunden Vorschau.</td></tr>
@@ -770,9 +790,10 @@ end</code></pre>
     </table></div>
     <ul>
       <li>Der Spielstand ist verschlüsselt und wird im Hintergrund gespeichert.</li>
-      <li><code>replays/</code>: <code>last.jnr</code> (letzte Runde) und <code>best-&lt;Schwierigkeit&gt;.jnr</code> (Rekordläufe, daraus kommt der Geist). Freundes-Geister und geteilte Replays liegen auf dem offiziellen Server.</li>
+      <li><code>replays/</code>: <code>last.jnr</code> (letzte Runde) und <code>best-&lt;Schwierigkeit&gt;.jnr</code> (Rekordläufe, daraus kommt der Geist), <code>daily-&lt;Tag&gt;.jnr</code> (deine Herausforderung von heute und gestern). Freundes-Geister und geteilte Replays liegen auf dem offiziellen Server.</li>
       <li><code>mods/</code>: deine Lua-Mods. <code>textures/</code>: eigene Texturen. <code>sound/</code>: eigene Sounds (haben Vorrang vor den eingebauten).</li>
       <li>Bei einem Update bleibt der Ordner <code>data</code> erhalten.</li>
+      <li><b>Sicherung:</b> Vor dem ersten Start von 5.14 kopiert das Spiel deinen Spielstand einmal nach <code>data/backup-5.13.1/</code>. Willst du zurück zu 5.13.1: Spiel beenden und 5.13.1 installieren – dein aktueller Spielstand läuft dort weiter, die Sicherung ist nur für den Notfall da.</li>
     </ul>
   </section>
 
@@ -781,6 +802,7 @@ end</code></pre>
     <p>Das Spiel sucht beim Start nach neuen Versionen und installiert sie mit einem Klick (abschaltbar). Alternativ hält <b>W Hub</b> JumpNDodge aktuell. Alle Änderungen stehen in den <a href="https://github.com/erqf1/JumpNDodge/releases">Release-Notizen</a>.</p>
     <div class="tw"><table class="wt">
       <tr><th>Version</th><th>Wichtigstes</th></tr>
+      <tr><td class="n">5.14</td><td><a href="#herausforderung">Tägliche Herausforderung</a> mit Serie, Bonus, Tages-Rangliste und Geistern; <a href="#erfolge">Erfolge</a> sind zurück; alle Texte in allen fünf Sprachen; „Blitzen reduzieren“; einmalige Sicherung des Spielstands.</td></tr>
       <tr><td class="n">5.13.1</td><td>Räume haben immer 8 Plätze (Start ab 2 Spielern), <code>max_rooms: 0</code> = unbegrenzt viele Räume, Raumzahl im Server-Browser und in der Lobby; das Desktop-Symbol wird nur bei der Erst-Installation angelegt.</td></tr>
       <tr><td class="n">5.13</td><td>Fünf neue eigene Breakcore-Songs (Banners in the Rain, Gearbreaker, Frostlight, Hollow Star, Ember Rush) mit neuer Musik-Engine; Bildausgabe über die GPU mit automatischem Rückfall auf die CPU (Einstellung „Ausgabe“).</td></tr>
       <tr><td class="n">5.12.1</td><td>Online-Bildschirme (Freunde, Nachrichten, Clan, Rangliste, Suche, Profil) im neuen Stil.</td></tr>
@@ -809,7 +831,7 @@ end</code></pre>
       <dl>
         <dt>Spiel</dt><dd><a href="#steuerung">Steuerung</a><a href="#runde">Runde</a><a href="#spielfigur">Spielfigur</a><a href="#hindernisse">Hindernisse</a><a href="#oneup">1-UP</a><a href="#schwierigkeiten">Schwierigkeiten</a><a href="#combo">Combo</a></dd>
         <dt>Modi</dt><dd><a href="#standard">Standard</a><a href="#custom">Benutzerdefiniert</a><a href="#klassik">Klassik</a><a href="#zweispieler">2 Spieler</a><a href="#multiplayer">Online</a><a href="#classic">Classic</a></dd>
-        <dt>Fortschritt</dt><dd><a href="#coins">Coins</a><a href="#taeglich">Tägliche Belohnung</a><a href="#powers">Powers</a><a href="#powershop">Power-Shop</a><a href="#kosmetik">Kosmetik</a><a href="#erfolge">Erfolge</a><a href="#statistik">Statistik</a></dd>
+        <dt>Fortschritt</dt><dd><a href="#coins">Coins</a><a href="#taeglich">Tägliche Belohnung</a><a href="#herausforderung">Tägliche Herausforderung</a><a href="#powers">Powers</a><a href="#powershop">Power-Shop</a><a href="#kosmetik">Kosmetik</a><a href="#erfolge">Erfolge</a><a href="#statistik">Statistik</a></dd>
         <dt>Mehr</dt><dd><a href="#replays">Replays</a><a href="#mods">Mods</a><a href="#einstellungen">Einstellungen</a><a href="#grafik">Grafik</a><a href="#dateien">Dateien</a><a href="../server/">Server hosten</a></dd>
       </dl>
     </div>

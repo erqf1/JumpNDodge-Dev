@@ -3,6 +3,16 @@
 Alle Versionen der Rust Edition, neueste oben. Der Text für das jeweils nächste Release steht kurz in
 `packaging/release-notes.md` (den benutzt der Release-Workflow als Release-Text).
 
+## JumpNDodge 5.14.0
+
+- Tägliche Herausforderung (Hauptmenü → Tägliche Belohnungen): ein Lauf pro Tag, der für alle gleich ist. Festes Spielfeld 800 × 600, eigener eingefrorener Zufall (`jnd_core::daily`), ohne Powers und Mods. Serie und Bonus-Coins ab 10 Punkten, Verlauf der letzten 7 Tage, eigener Tages-Bestlauf als Geist. Die eingestellte Schwierigkeit und der Modus sind danach wieder da.
+- Tages-Rangliste: Der Server prüft die eingereichten Läufe und führt die Liste (`/daily/run`, `/daily/top`, `/daily/ghost` auf dem WebSocket-Port, `server/src/daily.rs`). Läufe anderer ansehen, der Spieler direkt vor dir läuft als Geist mit. Netzwerk-Protokoll unverändert.
+- Erfolge sind zurück (Mehr → Erfolge und Statistik): 38 Stück mit Fortschritt und Coins, früher Geschafftes wird nachgetragen. Neu dabei: vier Erfolge für die Herausforderung und „Hardcore-Überlebender“.
+- Rund 220 Texte, die es nur auf Deutsch und Englisch oder fest im Code gab, sind jetzt in allen fünf Sprachen da (`inline_texts` in `data.json`; ein Test meldet fehlende).
+- Einstellungen → Spiel → „Blitzen reduzieren“: kein weißes Aufblitzen, kein pulsierender roter Rand.
+- Spielstand: einmalige Sicherung nach `data/backup-5.13.1/` vor dem ersten Start. Es kommen nur Felder dazu, 5.13.1 kann den Spielstand weiter lesen.
+- Kleinigkeiten: lange Texte laufen nicht mehr über Knöpfe (Schwierigkeitsauswahl, Multiplayer, Replays), Profilauswahl zeigt die echte Rundenzahl, Mod-Statistik zeigt die echte Zahl der Mods, der Offline-Hinweis ist nicht mehr orange neben Grün.
+
 ## JumpNDodge 5.13.1
 
 - Online-Räume haben immer 8 Plätze; die Auswahl der Spielerzahl beim Erstellen (und `run mp create … N`) ist weg. Der Server ignoriert `CreateRoom.max_players` (Protokoll unverändert, das Spiel schickt 8). Start wie bisher, sobald alle Anwesenden (mindestens 2) bereit sind oder der Chef startet.

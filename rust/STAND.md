@@ -1,8 +1,21 @@
 # Stand der Rust Edition
 
-Letzte Aktualisierung: 2026-11-19 · Branch: `main` (5.13.1 aus `claude/nifty-feynman-4f5ofl`)
+Letzte Aktualisierung: 2026-12-21 · Branch: `claude/gifted-allen-izhuz1` (5.14.0, davor `daily-challenge`)
 
 ## Fertig und veröffentlicht
+- **5.14.0 – Tägliche Herausforderung, Rangliste, Erfolge, Sprachen:**
+  *Strecke:* `core/src/daily.rs` (eigener SplitMix64, je ein Strom für Boden und Fallblöcke; **nie ändern**, sonst passt der Tag
+  zwischen Versionen nicht mehr – Test mit festen Werten für 2026-12-24). Feld immer 800×600 (`G::fixed_field`, `frame_field`).
+  *Ablauf:* `src/game/daily_challenge.rs`; `begin_daily_challenge` merkt sich die Auswahl, die Hauptschleife ruft
+  `end_daily_challenge`, sobald keine Runde mehr läuft. In den Einstellungen steht die alte Auswahl die ganze Zeit.
+  Spielstand: `stats.daily_challenge` = `{date, best, attempts, rewarded, streak, streak_date, best_streak, history}`.
+  *Rangliste:* Spiel `daily_net.rs`, Server `server/src/daily.rs` (HTTP auf dem WebSocket-Port, Ablage `replays/daily/<Tag>/`,
+  braucht `replays: true`). Prüfung: Feld, Schwierigkeit, vollständiges Replay, Punkte höchstens so viele wie Hindernisse. Kein
+  voller Nachbau des Laufs, Schummeln mit eigenem Programm ist also möglich. Alter Server → „nicht erreichbar“. `PROTO_VERSION` 3.
+  *Erfolge:* `src/game/achievements.rs`, alles in `progress()` (Stand/Ziel); Texte in `achievement_defs`/`_descriptions`.
+  *Texte:* `tde("deutsch", "english")` sucht ru/tr/ch in `inline_texts`; Test `kurze_texte_in_allen_sprachen`.
+  *Sicherung:* `save::backup_before_first_start` → `data/backup-5.13.1/`, Abschnitt `_last_version` im Spielstand.
+  *Tests:* `tests/daily_e2e.sh` (CI), Dev-Befehle `run daily`, `run daily_date <Tag>`, im Debug-Build `run test_profile|test_username|test_stat|test_mode`.
 - **5.13.1 – Räume/Server/Installer:** Jeder Raum hat `ROOM_SLOTS` = 8 Plätze (`core/src/net/proto.rs`); der Server ignoriert
   `CreateRoom.max_players` (Feld bleibt fürs Protokoll, das Spiel schickt 8), Start wie gehabt ab 2 Anwesenden, alle bereit
   oder Chef. Auswahl „max“ im Spiel und `run mp create … N` sind weg; Dev-`run mp ready` meldet erneut bereit, sobald ein
@@ -133,6 +146,8 @@ Letzte Aktualisierung: 2026-11-19 · Branch: `main` (5.13.1 aus `claude/nifty-fe
 - Die Release-Läufe starten per Actions → „Rust Edition – Build & Release“ → Run workflow (Branch wählen, tag = vX.Y.Z).
 
 ## Offen / Ideen für später
+- Tages-Rangliste: Läufe auf dem Server komplett nachspielen (dafür müsste die Rundenlogik nach `core`).
+- Klassik-Fenster „JumpNDodge Classic“ und Dev-Konsole sind weiter nur Deutsch/Englisch.
 - Lua-Mods: eigene Powers im Shop.
 - Restliche Bildschirme (Online-Hub, Rangliste, Chat) zeichnen Knöpfe teils noch selbst im alten Stil.
 - Online: Bestenliste für Online-Runden.
