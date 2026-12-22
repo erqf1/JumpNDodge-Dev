@@ -1,8 +1,11 @@
 # Stand der Rust Edition
 
-Letzte Aktualisierung: 2026-12-21 · Branch: `claude/gifted-allen-izhuz1` (5.14.0, davor `daily-challenge`)
+Letzte Aktualisierung: 2026-12-21 · Branch: `claude/gifted-allen-izhuz1` (5.14.1)
 
 ## Fertig und veröffentlicht
+- **5.14.1 – Controller-Zuordnung:** `src/pg/pads.rs` (`PadRouter`, ohne Hardware testbar). Außerhalb des lokalen 2-Spieler-Modus
+  steuert jeder Controller alles; `set_pads_two_player` schaltet die Plätze nur für `run_game_2p` ein. Mit echtem PlayStation-Controller
+  unter Windows noch nicht bestätigt (gilrs/WGI liest ihn als „RawGameController“, Xbox über einen anderen Weg).
 - **5.14.0 – Tägliche Herausforderung, Rangliste, Erfolge, Sprachen:**
   *Strecke:* `core/src/daily.rs` (eigener SplitMix64, je ein Strom für Boden und Fallblöcke; **nie ändern**, sonst passt der Tag
   zwischen Versionen nicht mehr – Test mit festen Werten für 2026-12-24). Feld immer 800×600 (`G::fixed_field`, `frame_field`).

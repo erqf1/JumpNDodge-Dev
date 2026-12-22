@@ -301,6 +301,7 @@ impl G {
         let ev = self.display.event_get();
         // Klick/Taste: Startbild für einen möglichen Bildschirm-Übergang merken
         if ev.iter().any(|e| matches!(e, Event::MouseButtonDown { .. } | Event::KeyDown { .. })) { self.transition_snapshot(); }
+        for m in std::mem::take(&mut self.display.pad_log) { println!("[INFO] {}", m); self._debug_log_write(&m); }
         for m in std::mem::take(&mut self.display.pad_messages) { self.push_overlay(&m, (120, 170, 230), 2.5, None); }
         self._handle_window_events(&ev);
         ev

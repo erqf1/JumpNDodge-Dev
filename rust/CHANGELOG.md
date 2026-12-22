@@ -3,6 +3,11 @@
 Alle Versionen der Rust Edition, neueste oben. Der Text für das jeweils nächste Release steht kurz in
 `packaging/release-notes.md` (den benutzt der Release-Workflow als Release-Text).
 
+## JumpNDodge 5.14.1
+
+- Controller: Jeder angeschlossene Controller steuert Menüs und Spiel. Vorher war der zweite (auch wenn der erste längst abgezogen war, z. B. PlayStation nach Xbox) fest „Controller 2“ mit Pfeiltasten: ✕ bestätigte nichts, Powers gingen nicht. Feste Plätze gibt es nur noch im lokalen 2-Spieler-Modus, in der Reihenfolge der ersten Eingabe (`src/pg/pads.rs`).
+- `data/debug.log` nennt beim Verbinden Name, USB-Kennung und Belegung des Controllers.
+
 ## JumpNDodge 5.14.0
 
 - Tägliche Herausforderung (Hauptmenü → Tägliche Belohnungen): ein Lauf pro Tag, der für alle gleich ist. Festes Spielfeld 800 × 600, eigener eingefrorener Zufall (`jnd_core::daily`), ohne Powers und Mods. Serie und Bonus-Coins ab 10 Punkten, Verlauf der letzten 7 Tage, eigener Tages-Bestlauf als Geist. Die eingestellte Schwierigkeit und der Modus sind danach wieder da.
