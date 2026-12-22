@@ -4,6 +4,7 @@ pub mod display;
 pub mod font;
 pub mod gpu;
 pub mod keys;
+pub mod pads;
 pub mod mixer;
 pub mod rect;
 pub mod surface;

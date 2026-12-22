@@ -572,7 +572,11 @@ impl G {
                 self.draw_help_menu();
                 { let fps = self.target_fps(); clock.tick(fps); }
             } else if self.game_running {
-                if self.current_game_mode == "2player" { self.run_game_2p(); } else { self.run_game(); }
+                if self.current_game_mode == "2player" {
+                    self.display.set_pads_two_player(true);
+                    self.run_game_2p();
+                    self.display.set_pads_two_player(false);
+                } else { self.run_game(); }
             } else if self.showing_stats {
                 self.draw_statistics();
                 self._stats_events();
